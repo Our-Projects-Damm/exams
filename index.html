@@ -150,8 +150,8 @@ function imgTag(u){return '<img class="qimg" loading="lazy" src="'+esc(u)+'" alt
 function rain(){var r=$('rain');if(!r||r.firstChild)return;var h='',i,j,t;for(i=0;i<14;i++){t='';for(j=0;j<48;j++)t+=(Math.random()<.5?'0':'1')+'\n';h+='<i style="right:'+(i*7.4+Math.random()*3).toFixed(1)+'%;animation-duration:'+(11+Math.random()*12).toFixed(1)+'s;animation-delay:-'+(Math.random()*20).toFixed(1)+'s">'+t+'</i>'}r.innerHTML=h}
 function confetti(){var cols=['#22d3ee','#8b5cf6','#f472b6','#34d399','#fbbf24'],h='',i;for(i=0;i<34;i++)h+='<span class="cf" style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+cols[i%5]+';animation-duration:'+(2.4+Math.random()*2.2).toFixed(1)+'s;animation-delay:'+(Math.random()*.9).toFixed(2)+'s;border-radius:'+(i%3?'2px':'50%')+'"></span>';var d=document.createElement('div');d.innerHTML=h;document.body.appendChild(d);setTimeout(function(){d.remove()},6500)}
 function shrink(file){return new Promise(function(ok,no){if(!/^image\//.test(file.type))return no(new Error('الملف ده مش صورة.'));var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){var m=900,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?ok(b):no(new Error('ما قدرناش نجهّز الصورة.'))},'image/jpeg',0.8)};im.onerror=function(){no(new Error('الصورة مش مقروءة.'))};im.src=u})}
-function uploadImg(blob){var bad=function(){return new Error('رفع الصورة فشل. شغّلي ملف SQL الخاص بالصور الأول، أو الصقي لينك صورة بدل الرفع.')};return authed().then(function(t){var uid='t';try{var pj=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');uid=JSON.parse(atob(pj)).sub||(session.user&&session.user.id)||'t'}catch(e){uid=(session&&session.user&&session.user.id)||'t'}var name=uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';return fetch(SUPABASE_URL+'/storage/v1/object/qimg/'+name,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+t,'Content-Type':'image/jpeg'},body:blob}).then(function(r){if(!r.ok)throw bad();return SUPABASE_URL+'/storage/v1/object/public/qimg/'+name},function(){throw bad()})})}
-function imgBlock(q,i){return '<label>صورة مع السؤال (اختياري)</label><div class="row"><input type="file" accept="image/*" data-imgf="'+i+'" style="flex:1"><input type="text" data-f="im'+i+'" value="'+esc(q.image||'')+'" placeholder="أو الصقي لينك صورة (https://...)" style="flex:1;direction:ltr"></div><div data-ist="'+i+'" class="muted"></div>'+(q.image?imgTag(q.image):'')}
+function uploadImg(blob){var bad=function(){return new Error('رفع الصورة فشل. شغّل ملف SQL الخاص بالصور الأول، أو الصق لينك صورة بدل الرفع.')};return authed().then(function(t){var uid='t';try{var pj=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');uid=JSON.parse(atob(pj)).sub||(session.user&&session.user.id)||'t'}catch(e){uid=(session&&session.user&&session.user.id)||'t'}var name=uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';return fetch(SUPABASE_URL+'/storage/v1/object/qimg/'+name,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+t,'Content-Type':'image/jpeg'},body:blob}).then(function(r){if(!r.ok)throw bad();return SUPABASE_URL+'/storage/v1/object/public/qimg/'+name},function(){throw bad()})})}
+function imgBlock(q,i){return '<label>صورة مع السؤال (اختياري)</label><div class="row"><input type="file" accept="image/*" data-imgf="'+i+'" style="flex:1"><input type="text" data-f="im'+i+'" value="'+esc(q.image||'')+'" placeholder="أو الصق لينك صورة (https://...)" style="flex:1;direction:ltr"></div><div data-ist="'+i+'" class="muted"></div>'+(q.image?imgTag(q.image):'')}
 
 function html(h){app.innerHTML=h}
 var MSG={exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
@@ -176,9 +176,9 @@ function call(path,opt){
 }
 function rpc(name,args){return call('/rest/v1/rpc/'+name,{method:'POST',body:args})}
 function authed(){
-  if(!session)return Promise.reject(new Error('لازم تسجلي دخول'));
+  if(!session)return Promise.reject(new Error('لازم تسجل دخول'));
   if(session.expires_at*1000-Date.now()>60000)return Promise.resolve(session.access_token);
-  return call('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}}).then(function(r){saveSess(r);return r.access_token},function(e){saveSess(null);throw new Error('انتهت الجلسة، سجلي دخول تاني.')});
+  return call('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}}).then(function(r){saveSess(r);return r.access_token},function(e){saveSess(null);throw new Error('انتهت الجلسة، سجل دخول تاني.')});
 }
 function db(path,method,body,prefer){return authed().then(function(t){return call('/rest/v1/'+path,{method:method,body:body,token:t,prefer:prefer})})}
 
@@ -356,10 +356,10 @@ function studentDone(r){
 // ---------- المعلمة ----------
 function teacherHome(){
   if(!session)return loginView();
-  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">امتحاناتي</h1><button class="p" onclick="go(\'/t/new\')">امتحان جديد</button><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوفي امتحاناتك أنتِ بس.</div><div id="ls" class="muted">بنحمّل...</div></div>');
+  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">امتحاناتي</h1><button class="p" onclick="go(\'/t/new\')">امتحان جديد</button><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف امتحاناتك انت بس.</div><div id="ls" class="muted">بنحمّل...</div></div>');
   $('lo').onclick=function(){saveSess(null);teacherHome()};
   db('exams?select=id,title,code,published,duration_minutes,created_at&order=created_at.desc','GET').then(function(ex){
-    if(!ex.length){$('ls').innerHTML='لسه مفيش امتحانات. دوسي "امتحان جديد".';return}
+    if(!ex.length){$('ls').innerHTML='لسه مفيش امتحانات. دوس "امتحان جديد".';return}
     var h='';ex.forEach(function(e){
       var link=location.href.split('#')[0]+'#/e/'+e.code;
       h+='<div class="box"><b>'+esc(e.title)+'</b> <span class="tag">'+(e.published?'منشور':'مسودة')+'</span> <span class="tag">'+(e.duration_minutes>0?e.duration_minutes+' دقيقة':'من غير وقت')+'</span>'
@@ -387,7 +387,7 @@ function shuf(n){var p=[],i,j,t,tries=0;for(i=0;i<n;i++)p.push(i);
 function teacherNew(){
   if(!session)return loginView();
   NQ=[];
-  html('<div class="card"><h1>امتحان جديد</h1><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصقي هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t\')">رجوع</button></div>');
+  html('<div class="card"><h1>امتحان جديد</h1><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصق هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t\')">رجوع</button></div>');
   var box=$('qs'),NAMES={mcq:'اختيار من متعدد',tf:'صح وغلط',match:'توصيل',order:'ترتيب كلمات',fill:'أكمل',essay:'مقالي'};
   function sync(){NQ.forEach(function(q,i){
     var g=function(k){var el=document.querySelector('[data-f="'+k+i+'"]');return el?el.value:''};
@@ -401,9 +401,9 @@ function teacherNew(){
   function draw(){
     var h='';NQ.forEach(function(q,i){
       h+='<div class="box"><div class="row"><b style="flex:1">سؤال '+(i+1)+' - '+NAMES[q.kind]+'</b><button class="d" data-rm="'+i+'">حذف</button></div>'
-       +'<label>'+(q.kind==='match'?'نص السؤال (مثلا: وصّل كل مصطلح بمعناه)':q.kind==='order'?'نص السؤال (مثلا: رتّب الكلمات لتكوين جملة صحيحة)':'نص السؤال'+(q.kind==='fill'?' (اكتبي ____ مكان الفراغ)':''))+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
+       +'<label>'+(q.kind==='match'?'نص السؤال (مثلا: وصّل كل مصطلح بمعناه)':q.kind==='order'?'نص السؤال (مثلا: رتّب الكلمات لتكوين جملة صحيحة)':'نص السؤال'+(q.kind==='fill'?' (اكتب ____ مكان الفراغ)':''))+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
       h+=imgBlock(q,i);
-      if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><input type="text" data-f="o'+k+i+'" value="'+esc(q.options[k])+'" placeholder="اختيار '+(k+1)+'" style="flex:1"></div>';h+='<div class="muted">حددي الدايرة جنب الإجابة الصح.</div>'}
+      if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><input type="text" data-f="o'+k+i+'" value="'+esc(q.options[k])+'" placeholder="اختيار '+(k+1)+'" style="flex:1"></div>';h+='<div class="muted">حدد الدايرة جنب الإجابة الصح.</div>'}
       if(q.kind==='tf')h+='<label>الإجابة الصح</label><div class="row"><label class="opt"><input type="radio" name="cr'+i+'" value="0" '+(q.correct===0?'checked':'')+' style="width:auto"> صح</label><label class="opt"><input type="radio" name="cr'+i+'" value="1" '+(q.correct===1?'checked':'')+' style="width:auto"> غلط</label></div>';
       if(q.kind==='fill')h+='<label>الإجابات المقبولة (واحدة في كل سطر)</label><textarea data-f="a'+i+'" style="min-height:60px">'+esc(q.accepted)+'</textarea>';
       if(q.kind==='match')h+='<label>الأزواج: كل سطر "الكلمة = معناها" (من ٢ لـ ١٠ أسطر). الطالب هيشوف المعاني متلخبطة.</label><textarea data-f="m'+i+'" style="min-height:110px" placeholder="CPU = وحدة المعالجة المركزية&#10;RAM = الذاكرة العشوائية">'+esc(q.pairs)+'</textarea>';
@@ -427,7 +427,7 @@ function teacherNew(){
     var raw=$('impt').value,i1=raw.indexOf('{'),i2=raw.lastIndexOf('}');
     if(i1<0||i2<i1)return bad('مفيش امتحان في الكلام ده. لازم يبدأ بـ { وينتهي بـ }.');
     raw=raw.slice(i1,i2+1);var d;
-    try{d=JSON.parse(raw)}catch(e1){try{d=JSON.parse(raw.replace(/[\u201C\u201D]/g,'"'))}catch(e2){return bad('الكلام ده مش مكتوب بالشكل الصح (JSON). انسخي الامتحان كله من الأول للآخر من غير ما تغيري فيه.')}}
+    try{d=JSON.parse(raw)}catch(e1){try{d=JSON.parse(raw.replace(/[\u201C\u201D]/g,'"'))}catch(e2){return bad('الكلام ده مش مكتوب بالشكل الصح (JSON). انسخ الامتحان كله من الأول للآخر من غير ما تغير فيه.')}}
     if(!d||!Array.isArray(d.questions)||!d.questions.length)return bad('مفيش أسئلة في الامتحان.');
     var out=[],T={mcq:'mcq',tf:'tf',fill:'fill',match:'match',order:'order',essay:'essay'};
     for(var i=0;i<d.questions.length;i++){var x=d.questions[i],n=i+1,k=T[String(x&&x.type||'').toLowerCase()];
@@ -450,28 +450,28 @@ function teacherNew(){
     if(d.title&&!$('ti').value.trim())$('ti').value=String(d.title).slice(0,200);
     if(d.duration!=null&&Number(d.duration)>=0)$('du').value=Number(d.duration);
     NQ=NQ.concat(out);draw();$('impt').value='';$('imp').style.display='none';
-    $('er').innerHTML='<div class="note ok">اتحمّل '+out.length+' سؤال. راجعيهم ودوسي "حفظ الامتحان".</div>';
+    $('er').innerHTML='<div class="note ok">اتحمّل '+out.length+' سؤال. راجعهم ودوس "حفظ الامتحان".</div>';
   };
   $('sv').onclick=function(){
     sync();var er=$('er');er.innerHTML='';
     function bad(t){er.innerHTML='<div class="note err">'+esc(t)+'</div>';return false}
     var title=$('ti').value.trim();
-    if(!title)return bad('اكتبي عنوان الامتحان.');
-    if(!NQ.length)return bad('ضيفي سؤال واحد على الأقل.');
+    if(!title)return bad('اكتب عنوان الامتحان.');
+    if(!NQ.length)return bad('ضيف سؤال واحد على الأقل.');
     var rows=[];
     for(var i=0;i<NQ.length;i++){var q=NQ[i],n=i+1,pts=Number(q.points);
-      if(!q.prompt.trim())return bad('سؤال '+n+': اكتبي نص السؤال.');
+      if(!q.prompt.trim())return bad('سؤال '+n+': اكتب نص السؤال.');
       if(!(pts>=0))return bad('سؤال '+n+': الدرجة غلط.');
       var im=(q.image||'').trim();
       if(im&&!/^https:\/\/[^\s\]"'<>]+$/.test(im))return bad('سؤال '+n+': لينك الصورة لازم يبدأ بـ https:// وميبقاش فيه مسافات.');
       var r={position:n,kind:q.kind,prompt:q.prompt.trim()+(im?'\n[[img:'+im+']]':''),points:pts};
-      if(q.kind==='mcq'){var o=q.options.map(function(x){return x.trim()});if(o.some(function(x){return !x}))return bad('سؤال '+n+': املي الأربع اختيارات.');if(q.correct===null)return bad('سؤال '+n+': حددي الإجابة الصح.');r.options=o;r.answer_key={correct:q.correct}}
-      if(q.kind==='tf'){if(q.correct===null)return bad('سؤال '+n+': حددي الإجابة الصح (صح ولا غلط).');r.kind='mcq';r.options=['صح','غلط'];r.answer_key={correct:q.correct}}
-      if(q.kind==='fill'){var a=q.accepted.split('\n').map(function(x){return x.trim()}).filter(Boolean);if(!a.length)return bad('سؤال '+n+': اكتبي إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
+      if(q.kind==='mcq'){var o=q.options.map(function(x){return x.trim()});if(o.some(function(x){return !x}))return bad('سؤال '+n+': املا الأربع اختيارات.');if(q.correct===null)return bad('سؤال '+n+': حدد الإجابة الصح.');r.options=o;r.answer_key={correct:q.correct}}
+      if(q.kind==='tf'){if(q.correct===null)return bad('سؤال '+n+': حدد الإجابة الصح (صح ولا غلط).');r.kind='mcq';r.options=['صح','غلط'];r.answer_key={correct:q.correct}}
+      if(q.kind==='fill'){var a=q.accepted.split('\n').map(function(x){return x.trim()}).filter(Boolean);if(!a.length)return bad('سؤال '+n+': اكتب إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
       if(q.kind==='match'){
         var L=[],R=[],ls=q.pairs.split('\n').map(function(x){return x.trim()}).filter(Boolean);
         for(var k=0;k<ls.length;k++){var ix=ls[k].indexOf('=');if(ix<1||!ls[k].slice(ix+1).trim())return bad('سؤال '+n+': كل سطر لازم يبقى بالشكل "الكلمة = معناها".');L.push(ls[k].slice(0,ix).trim());R.push(ls[k].slice(ix+1).trim())}
-        if(L.length<2||L.length>10)return bad('سؤال '+n+': اكتبي من ٢ لـ ١٠ أزواج.');
+        if(L.length<2||L.length>10)return bad('سؤال '+n+': اكتب من ٢ لـ ١٠ أزواج.');
         if(R.some(function(x,k){return R.indexOf(x)!==k}))return bad('سؤال '+n+': المعاني لازم تبقى مختلفة عن بعض.');
         var p=shuf(R.length);r.options={left:L,right:p.map(function(k2){return R[k2]})};r.answer_key={map:L.map(function(_,k2){return p.indexOf(k2)})};
       }
@@ -531,7 +531,7 @@ function teacherResults(id){
       if($('sg'))$('sg').onclick=function(){
         var gr={},sum=0,bad=false;
         qs.forEach(function(q){if(q.kind!=='essay')return;var el=document.querySelector('[data-g="'+q.id+'"]'),n=Number(el.value);if(el.value===''||!(n>=0&&n<=q.points)){bad=true;return}gr[q.id]=n;sum+=n});
-        if(bad){$('er').innerHTML='<div class="note err">اكتبي درجة لكل سؤال مقالي، من صفر لحد درجة السؤال.</div>';return}
+        if(bad){$('er').innerHTML='<div class="note err">اكتب درجة لكل سؤال مقالي، من صفر لحد درجة السؤال.</div>';return}
         db('attempts?id=eq.'+a.id,'PATCH',{essay_grades:gr,final_score:Number(a.auto_score)+sum,graded:true}).then(function(){teacherResults(id)},function(e){$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
       };
     }
