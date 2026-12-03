@@ -357,7 +357,7 @@ function studentDone(r){
 // ---------- المعلمة ----------
 function teacherGrades(){
   if(!session)return loginView();
-  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية (مثلا: تالتة إعدادي)</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
+  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
   $('lo').onclick=function(){saveSess(null);loginView()};
   var load=function(){
     Promise.all([db('grades?select=id,name&order=created_at.asc','GET'),db('exams?select=id,grade_id','GET')]).then(function(r){
