@@ -453,6 +453,7 @@ function teacherNew(){
         if(w.length<3||w.length>15)return bad('سؤال '+n+': الجملة لازم تبقى من ٣ لـ ١٥ كلمة.');
         var p2=shuf(w.length);r.options=p2.map(function(k2){return w[k2]});r.answer_key={words:w};
       }
+      if(r.options===undefined)r.options=null;if(r.answer_key===undefined)r.answer_key=null;
       rows.push(r);
     }
     $('sv').disabled=true;
