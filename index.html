@@ -33,6 +33,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;
 code{background:var(--sand);padding:2px 6px;border-radius:4px;direction:ltr;display:inline-block;max-width:100%;word-break:break-all;overflow-wrap:anywhere;font-size:13px}
 .card{overflow-wrap:anywhere}.tw{overflow-x:auto}
 .key{color:var(--teal);font-weight:600}
+.mrow{display:flex;gap:10px;align-items:center;margin:8px 0}.ml{flex:1;font-weight:600}
+.slot{flex:1;min-height:44px;border:2px dashed var(--line);border-radius:8px;padding:4px;display:flex;align-items:center}
+.pool,.line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;padding:8px;border-radius:8px;background:var(--sand);min-height:46px}
+.line{background:#fff;border:2px dashed var(--line)}
+.chip{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 14px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}.chip.placed{background:var(--teal-l);border-color:var(--teal)}
+.tfrow{display:flex;gap:10px}.tfrow .opt{flex:1;justify-content:center;font-weight:600}
+.bad{color:var(--red)}
 </style>
 </head>
 <body>
@@ -107,11 +115,22 @@ function studentExam(code,a){
   var qs=a.questions,draftKey='dr_'+a.token,dr={};try{dr=JSON.parse(localStorage.getItem(draftKey)||'{}')}catch(e){}
   var off=new Date(a.server_now).getTime()-Date.now();
   var end=a.duration_minutes>0?new Date(a.started_at).getTime()+a.duration_minutes*60000:0;
+  var A={},sel={},byId={};
+  qs.forEach(function(q){byId[q.id]=q;var v=dr[q.id];
+    if(q.kind==='match')A[q.id]=(Array.isArray(v)&&v.length===q.options.left.length)?v:q.options.left.map(function(){return null});
+    if(q.kind==='order')A[q.id]=Array.isArray(v)?v.filter(function(j){return j>=0&&j<q.options.length}):[];
+  });
   var h='<div id="tb"></div><div class="card"><h1>'+esc(a.title)+'</h1>';
   qs.forEach(function(q,i){
     h+='<div class="q"><b>'+(i+1)+'. '+esc(q.prompt).replace(/\n/g,'<br>')+'</b> <span class="pts">('+q.points+' درجة)</span>';
-    if(q.kind==='mcq'){(q.options||[]).forEach(function(o,k){h+='<label class="opt'+(dr[q.id]==k?' sel':'')+'"><input type="radio" name="q'+i+'" value="'+k+'" '+(dr[q.id]==k?'checked':'')+'> '+esc(o)+'</label>'})}
+    if(q.kind==='mcq'){
+      var tf=q.options&&q.options.length===2&&q.options[0]==='صح'&&q.options[1]==='غلط';
+      h+=tf?'<div class="tfrow">':'';
+      (q.options||[]).forEach(function(o,k){h+='<label class="opt'+(dr[q.id]==k?' sel':'')+'"><input type="radio" name="q'+i+'" value="'+k+'" '+(dr[q.id]==k?'checked':'')+'> '+esc(o)+'</label>'});
+      h+=tf?'</div>':'';
+    }
     else if(q.kind==='fill'){h+='<input type="text" data-q="'+q.id+'" value="'+esc(dr[q.id]||'')+'" placeholder="اكتبي الإجابة">'}
+    else if(q.kind==='match'||q.kind==='order'){h+='<div id="ia_'+q.id+'"></div>'}
     else{h+='<textarea data-q="'+q.id+'" placeholder="اكتبي إجابتك هنا">'+esc(dr[q.id]||'')+'</textarea>'}
     h+='</div>';
   });
@@ -120,10 +139,54 @@ function studentExam(code,a){
   function collect(){
     var o={};qs.forEach(function(q,i){
       if(q.kind==='mcq'){var c=document.querySelector('input[name=q'+i+']:checked');if(c)o[q.id]=Number(c.value)}
+      else if(q.kind==='match'){if(A[q.id].some(function(x){return x!==null}))o[q.id]=A[q.id]}
+      else if(q.kind==='order'){if(A[q.id].length)o[q.id]=A[q.id]}
       else{var el=document.querySelector('[data-q="'+q.id+'"]');if(el&&el.value.trim())o[q.id]=el.value}
     });return o;
   }
-  app.oninput=app.onchange=function(){localStorage.setItem(draftKey,JSON.stringify(collect()));
+  function save(){localStorage.setItem(draftKey,JSON.stringify(collect()))}
+  function draw(q){
+    var el=$('ia_'+q.id);if(!el)return;var id=q.id,s='',as=A[id],used={};
+    if(q.kind==='match'){
+      var L=q.options.left,R=q.options.right;as.forEach(function(j){if(j!==null)used[j]=1});
+      s+='<div class="muted">اسحبي المعنى جنب الكلمة، أو دوسي على المعنى ثم على الخانة.</div>';
+      L.forEach(function(l,i){s+='<div class="mrow"><div class="ml">'+esc(l)+'</div><div class="slot" data-qid="'+id+'" data-slot="'+i+'">'+(as[i]!==null?'<span class="chip placed" draggable="true" data-qid="'+id+'" data-from="'+i+'">'+esc(R[as[i]])+'</span>':'')+'</div></div>'});
+      s+='<div class="pool" data-qid="'+id+'" data-pool="1">';
+      R.forEach(function(r,j){if(!used[j])s+='<span class="chip'+(sel[id]===j?' on':'')+'" draggable="true" data-qid="'+id+'" data-chip="'+j+'">'+esc(r)+'</span>'});
+      s+='</div>';
+    }else{
+      var W=q.options;as.forEach(function(j){used[j]=1});
+      s+='<div class="muted">دوسي على الكلمات بالترتيب الصح. دوسي على كلمة في الجملة لو عايزة تشيليها.</div><div class="line">';
+      as.forEach(function(j,p){s+='<span class="chip placed" data-qid="'+id+'" data-orm="'+p+'">'+esc(W[j])+'</span>'});
+      if(!as.length)s+='<span class="muted">الجملة فاضية</span>';
+      s+='</div><div class="pool">';
+      W.forEach(function(w,j){if(!used[j])s+='<span class="chip" data-qid="'+id+'" data-och="'+j+'">'+esc(w)+'</span>'});
+      s+='</div>';
+    }
+    el.innerHTML=s;
+  }
+  qs.forEach(function(q){if(q.kind==='match'||q.kind==='order')draw(q)});
+  function place(id,slot,j,from){var q=byId[id];if(from!==undefined&&from!==null)A[id][from]=null;A[id][slot]=j;sel[id]=null;draw(q);save()}
+  app.onclick=function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-qid]'):null;if(!t)return;
+    var id=t.getAttribute('data-qid'),q=byId[id],v;
+    if((v=t.getAttribute('data-from'))!==null){A[id][Number(v)]=null;draw(q);save()}
+    else if((v=t.getAttribute('data-chip'))!==null){sel[id]=sel[id]===Number(v)?null:Number(v);draw(q)}
+    else if((v=t.getAttribute('data-slot'))!==null){if(sel[id]!=null)place(id,Number(v),sel[id])}
+    else if((v=t.getAttribute('data-och'))!==null){A[id].push(Number(v));draw(q);save()}
+    else if((v=t.getAttribute('data-orm'))!==null){A[id].splice(Number(v),1);draw(q);save()}
+  };
+  app.ondragstart=function(ev){var c=ev.target.closest?ev.target.closest('[data-chip],[data-from]'):null;if(!c)return;
+    ev.dataTransfer.setData('text/plain',JSON.stringify({id:c.getAttribute('data-qid'),j:c.getAttribute('data-chip'),from:c.getAttribute('data-from')}))};
+  app.ondragover=function(ev){if(ev.target.closest&&ev.target.closest('[data-slot],[data-pool]'))ev.preventDefault()};
+  app.ondrop=function(ev){
+    var d;try{d=JSON.parse(ev.dataTransfer.getData('text/plain'))}catch(e){return}
+    var t=ev.target.closest?ev.target.closest('[data-slot],[data-pool]'):null;if(!t||!d||t.getAttribute('data-qid')!==d.id)return;ev.preventDefault();
+    var q=byId[d.id],cur=d.from!==null&&d.from!==undefined?A[d.id][Number(d.from)]:Number(d.j);
+    if(t.hasAttribute('data-pool')){if(d.from!==null&&d.from!==undefined){A[d.id][Number(d.from)]=null;draw(q);save()}return}
+    place(d.id,Number(t.getAttribute('data-slot')),cur,d.from!==null&&d.from!==undefined?Number(d.from):null);
+  };
+  app.oninput=app.onchange=function(){save();
     qs.forEach(function(q,i){if(q.kind==='mcq')document.querySelectorAll('input[name=q'+i+']').forEach(function(r){r.parentNode.className='opt'+(r.checked?' sel':'')})})};
   var busy=false;
   function submit(auto){
@@ -181,29 +244,38 @@ function loginView(){
   };
 }
 var NQ=[];
+function shuf(n){var p=[],i,j,t,tries=0;for(i=0;i<n;i++)p.push(i);
+  do{for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=p[i];p[i]=p[j];p[j]=t}tries++}while(n>1&&tries<30&&p.every(function(x,k){return x===k}));
+  return p}
 function teacherNew(){
   if(!session)return loginView();
   NQ=[];
-  html('<div class="card"><h1>امتحان جديد</h1><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t\')">رجوع</button></div>');
-  var box=$('qs');
+  html('<div class="card"><h1>امتحان جديد</h1><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t\')">رجوع</button></div>');
+  var box=$('qs'),NAMES={mcq:'اختيار من متعدد',tf:'صح وغلط',match:'توصيل',order:'ترتيب كلمات',fill:'أكمل',essay:'مقالي'};
   function sync(){NQ.forEach(function(q,i){
     var g=function(k){var el=document.querySelector('[data-f="'+k+i+'"]');return el?el.value:''};
     q.prompt=g('p');q.points=g('pt');
-    if(q.kind==='mcq'){q.options=[0,1,2,3].map(function(k){return g('o'+k)});var c=document.querySelector('input[name=cr'+i+']:checked');q.correct=c?Number(c.value):null}
+    if(q.kind==='mcq'){q.options=[0,1,2,3].map(function(k){return g('o'+k)})}
+    if(q.kind==='mcq'||q.kind==='tf'){var c=document.querySelector('input[name=cr'+i+']:checked');q.correct=c?Number(c.value):null}
     if(q.kind==='fill')q.accepted=g('a');
+    if(q.kind==='match')q.pairs=g('m');
+    if(q.kind==='order')q.sentence=g('s');
   })}
   function draw(){
     var h='';NQ.forEach(function(q,i){
-      h+='<div class="box"><div class="row"><b style="flex:1">سؤال '+(i+1)+' - '+{mcq:'اختيار من متعدد',fill:'أكمل',essay:'مقالي'}[q.kind]+'</b><button class="d" data-rm="'+i+'">حذف</button></div>'
-       +'<label>نص السؤال'+(q.kind==='fill'?' (اكتبي ____ مكان الفراغ)':'')+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
+      h+='<div class="box"><div class="row"><b style="flex:1">سؤال '+(i+1)+' - '+NAMES[q.kind]+'</b><button class="d" data-rm="'+i+'">حذف</button></div>'
+       +'<label>'+(q.kind==='match'?'نص السؤال (مثلا: وصّلي كل مصطلح بمعناه)':q.kind==='order'?'نص السؤال (مثلا: رتبي الكلمات لتكوين جملة صحيحة)':'نص السؤال'+(q.kind==='fill'?' (اكتبي ____ مكان الفراغ)':''))+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
       if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><input type="text" data-f="o'+k+i+'" value="'+esc(q.options[k])+'" placeholder="اختيار '+(k+1)+'" style="flex:1"></div>';h+='<div class="muted">حددي الدايرة جنب الإجابة الصح.</div>'}
+      if(q.kind==='tf')h+='<label>الإجابة الصح</label><div class="row"><label class="opt"><input type="radio" name="cr'+i+'" value="0" '+(q.correct===0?'checked':'')+' style="width:auto"> صح</label><label class="opt"><input type="radio" name="cr'+i+'" value="1" '+(q.correct===1?'checked':'')+' style="width:auto"> غلط</label></div>';
       if(q.kind==='fill')h+='<label>الإجابات المقبولة (واحدة في كل سطر)</label><textarea data-f="a'+i+'" style="min-height:60px">'+esc(q.accepted)+'</textarea>';
-      h+='<label>الدرجة</label><input type="number" data-f="pt'+i+'" value="'+esc(q.points)+'" min="0" step="0.5" style="max-width:120px"></div>';
+      if(q.kind==='match')h+='<label>الأزواج: كل سطر "الكلمة = معناها" (من ٢ لـ ١٠ أسطر). الطالبة هتشوف المعاني متلخبطة.</label><textarea data-f="m'+i+'" style="min-height:110px" placeholder="CPU = وحدة المعالجة المركزية&#10;RAM = الذاكرة العشوائية">'+esc(q.pairs)+'</textarea>';
+      if(q.kind==='order')h+='<label>الجملة الصح (الطالبة هتشوف الكلمات متلخبطة وترتبها)</label><textarea data-f="s'+i+'" style="min-height:60px">'+esc(q.sentence)+'</textarea>';
+      h+='<label>الدرجة'+(q.kind==='match'?' (بتتوزع على الأزواج)':'')+'</label><input type="number" data-f="pt'+i+'" value="'+esc(q.points)+'" min="0" step="0.5" style="max-width:120px"></div>';
     });
     box.innerHTML=h;
   }
   app.onclick=function(ev){var b=ev.target,k;
-    if(k=b.getAttribute&&b.getAttribute('data-add')){sync();NQ.push({kind:k,prompt:'',points:'1',options:['','','',''],correct:null,accepted:''});draw()}
+    if(k=b.getAttribute&&b.getAttribute('data-add')){sync();NQ.push({kind:k,prompt:'',points:'1',options:['','','',''],correct:null,accepted:'',pairs:'',sentence:''});draw()}
     else if(b.hasAttribute&&b.hasAttribute('data-rm')){sync();NQ.splice(Number(b.getAttribute('data-rm')),1);draw()}};
   $('sv').onclick=function(){
     sync();var er=$('er');er.innerHTML='';
@@ -217,7 +289,20 @@ function teacherNew(){
       if(!(pts>=0))return bad('سؤال '+n+': الدرجة غلط.');
       var r={position:n,kind:q.kind,prompt:q.prompt.trim(),points:pts};
       if(q.kind==='mcq'){var o=q.options.map(function(x){return x.trim()});if(o.some(function(x){return !x}))return bad('سؤال '+n+': املي الأربع اختيارات.');if(q.correct===null)return bad('سؤال '+n+': حددي الإجابة الصح.');r.options=o;r.answer_key={correct:q.correct}}
+      if(q.kind==='tf'){if(q.correct===null)return bad('سؤال '+n+': حددي الإجابة الصح (صح ولا غلط).');r.kind='mcq';r.options=['صح','غلط'];r.answer_key={correct:q.correct}}
       if(q.kind==='fill'){var a=q.accepted.split('\n').map(function(x){return x.trim()}).filter(Boolean);if(!a.length)return bad('سؤال '+n+': اكتبي إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
+      if(q.kind==='match'){
+        var L=[],R=[],ls=q.pairs.split('\n').map(function(x){return x.trim()}).filter(Boolean);
+        for(var k=0;k<ls.length;k++){var ix=ls[k].indexOf('=');if(ix<1||!ls[k].slice(ix+1).trim())return bad('سؤال '+n+': كل سطر لازم يبقى بالشكل "الكلمة = معناها".');L.push(ls[k].slice(0,ix).trim());R.push(ls[k].slice(ix+1).trim())}
+        if(L.length<2||L.length>10)return bad('سؤال '+n+': اكتبي من ٢ لـ ١٠ أزواج.');
+        if(R.some(function(x,k){return R.indexOf(x)!==k}))return bad('سؤال '+n+': المعاني لازم تبقى مختلفة عن بعض.');
+        var p=shuf(R.length);r.options={left:L,right:p.map(function(k2){return R[k2]})};r.answer_key={map:L.map(function(_,k2){return p.indexOf(k2)})};
+      }
+      if(q.kind==='order'){
+        var w=q.sentence.trim().split(/\s+/).filter(Boolean);
+        if(w.length<3||w.length>15)return bad('سؤال '+n+': الجملة لازم تبقى من ٣ لـ ١٥ كلمة.');
+        var p2=shuf(w.length);r.options=p2.map(function(k2){return w[k2]});r.answer_key={words:w};
+      }
       rows.push(r);
     }
     $('sv').disabled=true;
@@ -255,6 +340,8 @@ function teacherResults(id){
         var v=(a.answers||{})[q.id],shown,key='';
         if(q.kind==='mcq'){shown=v==null?'(من غير إجابة)':esc((q.options||[])[v]);key='الصح: <span class="key">'+esc(q.options[q.answer_key.correct])+'</span>'}
         else if(q.kind==='fill'){shown=v==null?'(من غير إجابة)':esc(v);key='المقبول: <span class="key">'+esc((q.answer_key.accepted||[]).join(' / '))+'</span>'}
+        else if(q.kind==='match'){var mp=q.answer_key.map,Rr=q.options.right;shown='';q.options.left.forEach(function(l,k){var c=v&&v[k]!=null?v[k]:null,okk=c===mp[k];shown+='<div>'+esc(l)+' ← '+(c===null?'(فاضي)':esc(Rr[c]))+' <span class="'+(okk?'key':'bad')+'">'+(okk?'✓':'✗ الصح: '+esc(Rr[mp[k]]))+'</span></div>'});}
+        else if(q.kind==='order'){var wq=Array.isArray(v)?v.map(function(j){return q.options[j]}).join(' '):'';shown=wq?esc(wq):'(من غير إجابة)';key='الصح: <span class="key">'+esc(q.answer_key.words.join(' '))+'</span>'}
         else shown=v==null?'(من غير إجابة)':esc(v).replace(/\n/g,'<br>');
         d+='<div class="q"><b>'+(i+1)+'. '+esc(q.prompt)+'</b> <span class="pts">('+q.points+')</span><div>إجابتها: '+shown+'</div>'+(key?'<div class="muted">'+key+'</div>':'');
         if(q.kind==='essay'){var g=(a.essay_grades||{})[q.id];d+='<label>الدرجة (من '+q.points+')</label><input type="number" min="0" max="'+q.points+'" step="0.5" data-g="'+q.id+'" value="'+(g==null?'':esc(g))+'" style="max-width:120px">'}
