@@ -190,13 +190,14 @@ function route(){
   var h=(location.hash||'#/').slice(1);
   var m;
   if(m=h.match(/^\/e\/([A-Za-z0-9]+)$/))return studentStart(m[1]);
-  if(h==='/t')return teacherHome();
-  if(h==='/t/new')return teacherNew();
+  if(h==='/t')return teacherGrades();
+  if(m=h.match(/^\/t\/g\/([0-9a-f-]{36}|none)$/))return teacherHome(m[1]);
+  if(m=h.match(/^\/t\/new(?:\/([0-9a-f-]{36}|none))?$/))return teacherNew(m[1]||'none');
   if(m=h.match(/^\/t\/x\/([0-9a-f-]{36})$/))return teacherResults(m[1]);
   home();
 }
 function home(){
-  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
+  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p class="muted">منصة اختبارات تكنولوجيا. افتح لينك الامتحان اللي المدرّس بعتهولك.</p><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
 }
 
 // ---------- الطالب ----------
@@ -354,11 +355,36 @@ function studentDone(r){
 }
 
 // ---------- المعلمة ----------
-function teacherHome(){
+function teacherGrades(){
   if(!session)return loginView();
-  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">امتحاناتي</h1><button class="p" onclick="go(\'/t/new\')">امتحان جديد</button><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف امتحاناتك انت بس.</div><div id="ls" class="muted">بنحمّل...</div></div>');
-  $('lo').onclick=function(){saveSess(null);teacherHome()};
-  db('exams?select=id,title,code,published,duration_minutes,created_at&order=created_at.desc','GET').then(function(ex){
+  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية (مثلا: تالتة إعدادي)</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
+  $('lo').onclick=function(){saveSess(null);loginView()};
+  var load=function(){
+    Promise.all([db('grades?select=id,name&order=created_at.asc','GET'),db('exams?select=id,grade_id','GET')]).then(function(r){
+      var gs=r[0],ex=r[1],cnt={},none=0;ex.forEach(function(e){if(e.grade_id)cnt[e.grade_id]=(cnt[e.grade_id]||0)+1;else none++});
+      var h='';
+      gs.forEach(function(g){var n=cnt[g.id]||0;h+='<div class="box"><div class="row"><b style="flex:1">'+esc(g.name)+'</b><span class="tag">'+n+' امتحان</span></div><button class="p" data-o="'+g.id+'">فتح</button><button class="s" data-n="'+g.id+'" data-t="'+esc(g.name)+'">تعديل الاسم</button><button class="d" data-x="'+g.id+'" data-c="'+n+'">مسح</button></div>'});
+      if(none)h+='<div class="box"><div class="row"><b style="flex:1">امتحانات من غير سنة دراسية</b><span class="tag">'+none+' امتحان</span></div><button class="s" data-o="none">فتح</button></div>';
+      if(!h)h='أضف أول سنة دراسية من فوق عشان تبدأ.';
+      $('gl').innerHTML=h;
+    },function(e){if(/جلسة|دخول|JWT/.test(e.message)||e.status===401){saveSess(null);return loginView()}$('gl').innerHTML='<div class="note err">'+esc(/grades/.test(e.message)?'لازم تشغّل ملف SQL الخاص بالسنين الدراسية الأول (grades-update).':msg(e))+'</div>'});
+  };
+  $('ga').onclick=function(){var n=$('gn').value.trim();if(!n){$('ge').innerHTML='<div class="note err">اكتب اسم السنة الدراسية.</div>';return}
+    $('ga').disabled=true;db('grades','POST',{name:n},'return=minimal').then(function(){$('gn').value='';$('ge').innerHTML='';$('ga').disabled=false;load()},function(e){$('ga').disabled=false;$('ge').innerHTML='<div class="note err">'+esc(/grades/.test(e.message)?'لازم تشغّل ملف SQL الخاص بالسنين الدراسية الأول.':msg(e))+'</div>'})};
+  $('gl').onclick=function(ev){var b=ev.target,id;
+    if(id=b.getAttribute('data-o'))go('/t/g/'+id);
+    else if(id=b.getAttribute('data-n')){var nn=prompt('الاسم الجديد للسنة الدراسية:',b.getAttribute('data-t'));if(nn&&nn.trim())db('grades?id=eq.'+id,'PATCH',{name:nn.trim()}).then(load,function(e){alert(msg(e))})}
+    else if(id=b.getAttribute('data-x')){if(Number(b.getAttribute('data-c'))>0){alert('السنة دي فيها امتحانات. امسح امتحاناتها الأول.');return}if(confirm('مسح السنة الدراسية دي؟'))db('grades?id=eq.'+id,'DELETE').then(load,function(e){alert(msg(e))})}};
+  load();
+}
+function teacherHome(gid){
+  if(!session)return loginView();
+  gid=gid||'none';
+  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1 1 100%" id="gt">امتحاناتي</h1><button class="s" onclick="go(\'/t\')">السنين الدراسية</button><button class="p" onclick="go(\'/t/new/'+gid+'\')">امتحان جديد</button><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف امتحاناتك انت بس.</div><div id="ls" class="muted">بنحمّل...</div></div>');
+  $('lo').onclick=function(){saveSess(null);loginView()};
+  if(gid!=='none')db('grades?id=eq.'+gid+'&select=name','GET').then(function(g){if(g[0])$('gt').textContent='امتحانات '+g[0].name},function(){});
+  else $('gt').textContent='امتحانات من غير سنة دراسية';
+  db('exams?select=id,title,code,published,duration_minutes,created_at&order=created_at.desc&'+(gid==='none'?'grade_id=is.null':'grade_id=eq.'+gid),'GET').then(function(ex){
     if(!ex.length){$('ls').innerHTML='لسه مفيش امتحانات. دوس "امتحان جديد".';return}
     var h='';ex.forEach(function(e){
       var link=location.href.split('#')[0]+'#/e/'+e.code;
@@ -369,25 +395,27 @@ function teacherHome(){
     $('ls').innerHTML=h;
     $('ls').onclick=function(ev){var b=ev.target,id;
       if(id=b.getAttribute('data-r'))go('/t/x/'+id);
-      else if(id=b.getAttribute('data-p'))db('exams?id=eq.'+id,'PATCH',{published:b.getAttribute('data-v')!=='true'}).then(teacherHome);
-      else if(id=b.getAttribute('data-d')){if(confirm('مسح الامتحان ونتايجه نهائيًا؟'))db('exams?id=eq.'+id,'DELETE').then(teacherHome)}};
+      else if(id=b.getAttribute('data-p'))db('exams?id=eq.'+id,'PATCH',{published:b.getAttribute('data-v')!=='true'}).then(function(){teacherHome(gid)});
+      else if(id=b.getAttribute('data-d')){if(confirm('مسح الامتحان ونتايجه نهائيًا؟'))db('exams?id=eq.'+id,'DELETE').then(function(){teacherHome(gid)})}};
   },function(e){if(/جلسة|دخول|JWT/.test(e.message)||e.status===401){saveSess(null);return loginView()}$('ls').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
 }
 function loginView(){
   html('<div class="card">'+hero(1)+'<h1>دخول المدرّسين</h1><label>الإيميل</label><input type="email" id="em"><label>الباسورد</label><input type="password" id="pw"><div id="er"></div><button class="p" id="li">دخول</button><button class="s" onclick="go(\'/\')">رجوع</button></div>');
   $('li').onclick=function(){
     $('li').disabled=true;
-    call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('em').value.trim(),password:$('pw').value}}).then(function(r){saveSess(r);teacherHome()},function(e){$('li').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
+    call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('em').value.trim(),password:$('pw').value}}).then(function(r){saveSess(r);route()},function(e){$('li').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
   };
 }
 var NQ=[];
 function shuf(n){var p=[],i,j,t,tries=0;for(i=0;i<n;i++)p.push(i);
   do{for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=p[i];p[i]=p[j];p[j]=t}tries++}while(n>1&&tries<30&&p.every(function(x,k){return x===k}));
   return p}
-function teacherNew(){
+function teacherNew(gid){
+  gid=gid||'none';
   if(!session)return loginView();
   NQ=[];
-  html('<div class="card"><h1>امتحان جديد</h1><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصق هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t\')">رجوع</button></div>');
+  html('<div class="card"><h1>امتحان جديد</h1><div class="muted" id="gname"></div><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصق هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t/g/'+gid+'\')">رجوع</button></div>');
+  if(gid!=='none')db('grades?id=eq.'+gid+'&select=name','GET').then(function(g){var e=$('gname');if(e&&g[0])e.textContent='السنة الدراسية: '+g[0].name},function(){});
   var box=$('qs'),NAMES={mcq:'اختيار من متعدد',tf:'صح وغلط',match:'توصيل',order:'ترتيب كلمات',fill:'أكمل',essay:'مقالي'};
   function sync(){NQ.forEach(function(q,i){
     var g=function(k){var el=document.querySelector('[data-f="'+k+i+'"]');return el?el.value:''};
@@ -484,20 +512,20 @@ function teacherNew(){
       rows.push(r);
     }
     $('sv').disabled=true;
-    db('exams','POST',{title:title,duration_minutes:Math.max(0,Number($('du').value)||0),show_score:$('ss').checked,lock_on_leave:$('lk').checked},'return=representation').then(function(ex){
+    db('exams','POST',{title:title,duration_minutes:Math.max(0,Number($('du').value)||0),show_score:$('ss').checked,lock_on_leave:$('lk').checked,grade_id:gid==='none'?null:gid},'return=representation').then(function(ex){
       rows.forEach(function(r){r.exam_id=ex[0].id});
-      return db('questions','POST',rows).then(function(){go('/t')},function(e){return db('exams?id=eq.'+ex[0].id,'DELETE').then(function(){throw e})});
+      return db('questions','POST',rows).then(function(){go('/t/g/'+gid)},function(e){return db('exams?id=eq.'+ex[0].id,'DELETE').then(function(){throw e})});
     }).catch(function(e){$('sv').disabled=false;bad(msg(e))});
   };
 }
 function teacherResults(id){
   if(!session)return loginView();
   html('<div class="card"><p class="muted">بنحمّل...</p></div>');
-  Promise.all([db('exams?id=eq.'+id+'&select=id,title,code,published,show_score','GET'),db('questions?exam_id=eq.'+id+'&order=position','GET'),db('attempts?exam_id=eq.'+id+'&order=started_at.desc','GET')]).then(function(res){
+  Promise.all([db('exams?id=eq.'+id+'&select=id,title,code,published,show_score,grade_id','GET'),db('questions?exam_id=eq.'+id+'&order=position','GET'),db('attempts?exam_id=eq.'+id+'&order=started_at.desc','GET')]).then(function(res){
     var ex=res[0][0],qs=res[1],at=res[2];
     if(!ex)return html('<div class="card"><div class="note err">الامتحان مش موجود.</div></div>');
     var hasEssay=qs.some(function(q){return q.kind==='essay'});
-    var h='<div class="card"><div class="row"><h1 style="flex:1">'+esc(ex.title)+'</h1><button class="s" onclick="go(\'/t\')">رجوع</button></div><p class="muted">لينك الطلبة: <code>'+esc(location.href.split('#')[0]+'#/e/'+ex.code)+'</code> '+(ex.published?'':'(الامتحان مش منشور)')+'</p>'
+    var h='<div class="card"><div class="row"><h1 style="flex:1">'+esc(ex.title)+'</h1><button class="s" onclick="go(\'/t/g/'+(ex.grade_id||'none')+'\')">رجوع</button></div><p class="muted">لينك الطلبة: <code>'+esc(location.href.split('#')[0]+'#/e/'+ex.code)+'</code> '+(ex.published?'':'(الامتحان مش منشور)')+'</p>'
       +(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط الأسئلة التلقائية</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div></div>'})()
       +'<div class="row"><button class="s" id="csv">تنزيل CSV</button></div>';
     if(!at.length)h+='<p class="muted">لسه مفيش حد سلّم.</p>';
