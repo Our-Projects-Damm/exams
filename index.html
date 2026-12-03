@@ -108,7 +108,7 @@ code{background:var(--sand);color:var(--teal);padding:2px 6px;border-radius:6px;
 <div class="brand"><span class="logo">&lt;/&gt;</span><b>منصة الامتحانات</b><small>تكنولوجيا</small></div>
 <div id="app"></div>
 <script>
-// إعدادات قاعدة البيانات (Supabase) 
+// إعدادات قاعدة البيانات (Supabase) - مشروع سهيلة
 var SUPABASE_URL = 'https://qixdpuojijrsbdaolnhv.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_X8NdJ6-nLSgmtR217APrLg_V3RdZ9ut';
 
@@ -197,7 +197,7 @@ function route(){
   home();
 }
 function home(){
-  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
+  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p class="muted">منصة اختبارات تكنولوجيا. افتح لينك الامتحان اللي المدرّس بعتهولك.</p><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
 }
 
 // ---------- الطالب ----------
@@ -354,10 +354,10 @@ function studentDone(r){
   if(has){var n=0,t=setInterval(function(){n=Math.min(pct,n+Math.max(1,Math.round(pct/30)));var e=$('pcn');if(e)e.textContent=n+'%';if(n>=pct)clearInterval(t)},45);if(pct>=60)confetti()}
 }
 
-// ---------المدرس ----------
+// ---------- المعلمة ----------
 function teacherGrades(){
   if(!session)return loginView();
-  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
+  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية (مثلا: تالتة إعدادي)</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
   $('lo').onclick=function(){saveSess(null);loginView()};
   var load=function(){
     Promise.all([db('grades?select=id,name&order=created_at.asc','GET'),db('exams?select=id,grade_id','GET')]).then(function(r){
@@ -365,7 +365,6 @@ function teacherGrades(){
       var h='';
       gs.forEach(function(g){var n=cnt[g.id]||0;h+='<div class="box"><div class="row"><b style="flex:1">'+esc(g.name)+'</b><span class="tag">'+n+' امتحان</span></div><button class="p" data-o="'+g.id+'">فتح</button><button class="s" data-n="'+g.id+'" data-t="'+esc(g.name)+'">تعديل الاسم</button><button class="d" data-x="'+g.id+'" data-c="'+n+'">مسح</button></div>'});
       if(none)h+='<div class="box"><div class="row"><b style="flex:1">امتحانات من غير سنة دراسية</b><span class="tag">'+none+' امتحان</span></div><button class="s" data-o="none">فتح</button></div>';
-      if(!h)h='أضف أول سنة دراسية من فوق عشان تبدأ.';
       $('gl').innerHTML=h;
     },function(e){if(/جلسة|دخول|JWT/.test(e.message)||e.status===401){saveSess(null);return loginView()}$('gl').innerHTML='<div class="note err">'+esc(/grades/.test(e.message)?'لازم تشغّل ملف SQL الخاص بالسنين الدراسية الأول (grades-update).':msg(e))+'</div>'});
   };
