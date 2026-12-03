@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>منصة الامتحانات - تكنولوجيا</title>
+<title>منصة الامتحانات</title>
 <style>
 :root{--bg0:#060a16;--ink:#eaf1ff;--ink2:#9db0d0;--line:#243255;--sand:#0b1226;--teal:#22d3ee;--teal-l:rgba(34,211,238,.13);--red:#fb7185;--red-l:rgba(251,113,133,.14);--ok:#34d399;--card:rgba(15,24,48,.88);--vi:#8b5cf6;--pk:#f472b6}
 *{box-sizing:border-box}
@@ -108,7 +108,7 @@ code{background:var(--sand);color:var(--teal);padding:2px 6px;border-radius:6px;
 <div class="brand"><span class="logo">&lt;/&gt;</span><b>منصة الامتحانات</b><small>تكنولوجيا</small></div>
 <div id="app"></div>
 <script>
-// إعدادات قاعدة البيانات (Supabase) - مشروع سهيلة
+// إعدادات قاعدة البيانات (Supabase) 
 var SUPABASE_URL = 'https://qixdpuojijrsbdaolnhv.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_X8NdJ6-nLSgmtR217APrLg_V3RdZ9ut';
 
@@ -197,7 +197,7 @@ function route(){
   home();
 }
 function home(){
-  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p class="muted">منصة اختبارات تكنولوجيا. افتح لينك الامتحان اللي المدرّس بعتهولك.</p><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
+  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
 }
 
 // ---------- الطالب ----------
@@ -525,7 +525,7 @@ function teacherResults(id){
     if(!ex)return html('<div class="card"><div class="note err">الامتحان مش موجود.</div></div>');
     var hasEssay=qs.some(function(q){return q.kind==='essay'});
     var h='<div class="card"><div class="row"><h1 style="flex:1">'+esc(ex.title)+'</h1><button class="s" onclick="go(\'/t/g/'+(ex.grade_id||'none')+'\')">رجوع</button></div><p class="muted">لينك الطلبة: <code>'+esc(location.href.split('#')[0]+'#/e/'+ex.code)+'</code> '+(ex.published?'':'(الامتحان مش منشور)')+'</p>'
-      +(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط الأسئلة التلقائية</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div></div>'})()
+      +(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط صعوبة الامتحان</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div></div>'})()
       +'<div class="row"><button class="s" id="csv">تنزيل CSV</button></div>';
     if(!at.length)h+='<p class="muted">لسه مفيش حد سلّم.</p>';
     else{h+='<div class="tw"><table><tr><th>الاسم</th><th>تلقائي</th><th>المقالي</th><th>النهائي</th><th></th></tr>';
