@@ -108,7 +108,7 @@ code{background:var(--sand);color:var(--teal);padding:2px 6px;border-radius:6px;
 <div class="brand"><span class="logo">&lt;/&gt;</span><b>منصة الامتحانات</b><small>تكنولوجيا</small></div>
 <div id="app"></div>
 <script>
-// إعدادات قاعدة البيانات (Supabase) - مشروع سهيلة
+// إعدادات قاعدة البيانات (Supabase) 
 var SUPABASE_URL = 'https://qixdpuojijrsbdaolnhv.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_X8NdJ6-nLSgmtR217APrLg_V3RdZ9ut';
 
@@ -197,7 +197,7 @@ function route(){
   home();
 }
 function home(){
-  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p class="muted">منصة اختبارات تكنولوجيا. افتح لينك الامتحان اللي المدرّس بعتهولك.</p><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
+  html('<div class="card done">'+hero()+'<h1>منصة الامتحانات</h1><p><button class="s" onclick="go(\'/t\')">دخول المدرّسين</button></p></div>');
 }
 
 // ---------- الطالب ----------
@@ -346,7 +346,7 @@ function studentDone(r){
     h+='<svg class="ring" viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><circle cx="60" cy="60" r="52" fill="none" stroke="#1a2744" stroke-width="10"/><circle class="arc" cx="60" cy="60" r="52" fill="none" stroke="url(#rg)" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" style="--off:'+off+'"/><text id="pcn" x="60" y="68" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="26" font-weight="800" fill="#fff">0%</text></svg>';
   }else h+=hero();
   h+='<div class="msgbig">'+m+'</div><h1>تم تسليم الإجابات</h1>';
-  if(r.left_page)h+='<div class="note err">تم تسليم امتحانك تلقائيًا لأنك خرجت من صفحة الامتحان.</div>';
+  if(r.left_page)h+='<div class="note err">رايح فين يا مهزق يا غشاش تم تسليم امتحانك تلقائيًا لأنك خرجت من صفحة الامتحان.</div>';
   if(has)h+='<div class="note ok">درجة الأسئلة التلقائية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
   if(r.has_essay)h+='<p class="muted">الأسئلة المقالية هتتصحح من المدرّس.</p>';
   if(r.late)h+='<p class="muted">اتسلّمت بعد انتهاء الوقت.</p>';
