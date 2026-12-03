@@ -89,6 +89,10 @@ code{background:var(--sand);color:var(--teal);padding:2px 6px;border-radius:6px;
 .hero .f2{animation-delay:-1.2s}.hero .f3{animation-delay:-2.2s}
 .hero .tr{stroke-dasharray:8 10;animation:flow 1.6s linear infinite}
 .hero .eye{animation:blink 4s infinite;transform-box:fill-box;transform-origin:center}
+.dov{position:fixed;inset:0;z-index:100;background:rgba(3,6,14,.72);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}
+.dbox{background:var(--card);background-color:#0f1830;border:1px solid rgba(34,211,238,.35);border-radius:18px;padding:20px;max-width:420px;width:100%;box-shadow:0 0 40px rgba(34,211,238,.18),0 20px 50px rgba(0,0,0,.6);animation:fadeUp .25s ease both}
+.dbox p{margin:0 0 6px;font-size:17px;line-height:1.8}
+.dbox .row{margin-top:10px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .stat{flex:1;min-width:100px;text-align:center;border:1px solid var(--line);border-radius:14px;padding:10px;background:linear-gradient(160deg,rgba(21,34,66,.9),rgba(11,18,38,.9))}
 .stat b{display:block;font-size:24px;color:var(--teal);font-family:ui-monospace,Consolas,monospace}
@@ -154,6 +158,22 @@ function uploadImg(blob){var bad=function(){return new Error('رفع الصور�
 function imgBlock(q,i){return '<label>صورة مع السؤال (اختياري)</label><div class="row"><input type="file" accept="image/*" data-imgf="'+i+'" style="flex:1"><input type="text" data-f="im'+i+'" value="'+esc(q.image||'')+'" placeholder="أو الصق لينك صورة (https://...)" style="flex:1;direction:ltr"></div><div data-ist="'+i+'" class="muted"></div>'+(q.image?imgTag(q.image):'')}
 
 function html(h){app.innerHTML=h}
+function dlg(msg,o){o=o||{};return new Promise(function(res){
+  var old=document.getElementById('dov');if(old)old.remove();
+  var ov=document.createElement('div');ov.className='dov';ov.id='dov';
+  ov.innerHTML='<div class="dbox"><p></p>'+(o.input!=null?'<input type="text" id="dinp">':'')+'<div class="row"><button class="'+(o.danger?'d':'p')+'" id="dok"></button>'+(o.alert?'':'<button class="s" id="dno"></button>')+'</div></div>';
+  ov.querySelector('p').textContent=msg;
+  ov.querySelector('#dok').textContent=o.ok||(o.alert?'تمام':'أيوه');
+  if(!o.alert)ov.querySelector('#dno').textContent=o.no||'لأ';
+  document.body.appendChild(ov);
+  var inp=ov.querySelector('#dinp');if(inp){inp.value=o.input;inp.focus();inp.select()}
+  function close(v){ov.remove();document.removeEventListener('keydown',kd,true);res(v)}
+  function kd(e){if(e.key==='Escape'){e.preventDefault();close(o.alert?true:(inp?null:false))}else if(e.key==='Enter'){e.preventDefault();close(inp?inp.value:true)}}
+  document.addEventListener('keydown',kd,true);
+  ov.querySelector('#dok').onclick=function(){close(inp?inp.value:true)};
+  var n=ov.querySelector('#dno');if(n)n.onclick=function(){close(inp?null:false)};
+  ov.onclick=function(e){if(e.target===ov&&!o.alert)close(inp?null:false)};
+})}
 var MSG={exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
 function msg(e){var m=(e&&e.message)||String(e);return MSG[m]||('حصل خطأ: '+m)}
 
@@ -295,7 +315,10 @@ function studentExam(code,a){
   var busy=false;
   function submit(auto){
     if(busy)return;
-    if(!auto&&!confirm('متأكد إنك عايز تسلّم؟ مش هتقدر تعدّل بعد كده.'))return;
+    if(!auto){dlg('متأكد إنك عايز تسلّم؟ مش هتقدر تعدّل بعد كده.',{ok:'أيوه، سلّم',no:'ارجع'}).then(function(y){if(y&&!busy)doSubmit(false)});return}
+    doSubmit(auto)}
+  function doSubmit(auto){
+    if(busy)return;
     busy=true;$('sub').disabled=true;
     rpc('submit_attempt',{p_token:a.token,p_answers:collect()}).then(function(r){
       localStorage.removeItem(draftKey);clearInterval(window._tm);if(window._lockOff)window._lockOff();studentDone(Object.assign({title:a.title},r,{submitted:true}));
@@ -347,7 +370,7 @@ function studentDone(r){
   }else h+=hero();
   h+='<div class="msgbig">'+m+'</div><h1>تم تسليم الإجابات</h1>';
   if(r.left_page)h+='<div class="note err">تم تسليم امتحانك تلقائيًا لأنك خرجت من صفحة الامتحان.</div>';
-  if(has)h+='<div class="note ok">درجة الأسئلة التلقائية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
+  if(has)h+='<div class="note ok">درجة الأسئلة الاختيارية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
   if(r.has_essay)h+='<p class="muted">الأسئلة المقالية هتتصحح من المدرّس.</p>';
   if(r.late)h+='<p class="muted">اتسلّمت بعد انتهاء الوقت.</p>';
   html(h+'</div>');
@@ -372,8 +395,8 @@ function teacherGrades(){
     $('ga').disabled=true;db('grades','POST',{name:n},'return=minimal').then(function(){$('gn').value='';$('ge').innerHTML='';$('ga').disabled=false;load()},function(e){$('ga').disabled=false;$('ge').innerHTML='<div class="note err">'+esc(/grades/.test(e.message)?'لازم تشغّل ملف SQL الخاص بالسنين الدراسية الأول.':msg(e))+'</div>'})};
   $('gl').onclick=function(ev){var b=ev.target,id;
     if(id=b.getAttribute('data-o'))go('/t/g/'+id);
-    else if(id=b.getAttribute('data-n')){var nn=prompt('الاسم الجديد للسنة الدراسية:',b.getAttribute('data-t'));if(nn&&nn.trim())db('grades?id=eq.'+id,'PATCH',{name:nn.trim()}).then(load,function(e){alert(msg(e))})}
-    else if(id=b.getAttribute('data-x')){if(Number(b.getAttribute('data-c'))>0){alert('السنة دي فيها امتحانات. امسح امتحاناتها الأول.');return}if(confirm('مسح السنة الدراسية دي؟'))db('grades?id=eq.'+id,'DELETE').then(load,function(e){alert(msg(e))})}};
+    else if(id=b.getAttribute('data-n')){var gid0=id;dlg('الاسم الجديد للسنة الدراسية:',{input:b.getAttribute('data-t'),ok:'حفظ',no:'إلغاء'}).then(function(nn){if(nn&&nn.trim())db('grades?id=eq.'+gid0,'PATCH',{name:nn.trim()}).then(load,function(e){dlg(msg(e),{alert:1})})})}
+    else if(id=b.getAttribute('data-x')){var gid1=id;if(Number(b.getAttribute('data-c'))>0){dlg('السنة دي فيها امتحانات. امسح امتحاناتها الأول.',{alert:1});return}dlg('مسح السنة الدراسية دي؟',{ok:'مسح',no:'إلغاء',danger:1}).then(function(y){if(y)db('grades?id=eq.'+gid1,'DELETE').then(load,function(e){dlg(msg(e),{alert:1})})})}};
   load();
 }
 function teacherHome(gid){
@@ -395,7 +418,7 @@ function teacherHome(gid){
     $('ls').onclick=function(ev){var b=ev.target,id;
       if(id=b.getAttribute('data-r'))go('/t/x/'+id);
       else if(id=b.getAttribute('data-p'))db('exams?id=eq.'+id,'PATCH',{published:b.getAttribute('data-v')!=='true'}).then(function(){teacherHome(gid)});
-      else if(id=b.getAttribute('data-d')){if(confirm('مسح الامتحان ونتايجه نهائيًا؟'))db('exams?id=eq.'+id,'DELETE').then(function(){teacherHome(gid)})}};
+      else if(id=b.getAttribute('data-d')){var xid=id;dlg('مسح الامتحان ونتايجه نهائيًا؟',{ok:'مسح',no:'إلغاء',danger:1}).then(function(y){if(y)db('exams?id=eq.'+xid,'DELETE').then(function(){teacherHome(gid)})})}};
   },function(e){if(/جلسة|دخول|JWT/.test(e.message)||e.status===401){saveSess(null);return loginView()}$('ls').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
 }
 function loginView(){
@@ -413,7 +436,7 @@ function teacherNew(gid){
   gid=gid||'none';
   if(!session)return loginView();
   NQ=[];
-  html('<div class="card"><h1>امتحان جديد</h1><div class="muted" id="gname"></div><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة التلقائية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصق هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t/g/'+gid+'\')">رجوع</button></div>');
+  html('<div class="card"><h1>امتحان جديد</h1><div class="muted" id="gname"></div><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة الاختيارية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصق هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t/g/'+gid+'\')">رجوع</button></div>');
   if(gid!=='none')db('grades?id=eq.'+gid+'&select=name','GET').then(function(g){var e=$('gname');if(e&&g[0])e.textContent='السنة الدراسية: '+g[0].name},function(){});
   var box=$('qs'),NAMES={mcq:'اختيار من متعدد',tf:'صح وغلط',match:'توصيل',order:'ترتيب كلمات',fill:'أكمل',essay:'مقالي'};
   function sync(){NQ.forEach(function(q,i){
@@ -524,22 +547,37 @@ function teacherResults(id){
     var ex=res[0][0],qs=res[1],at=res[2];
     if(!ex)return html('<div class="card"><div class="note err">الامتحان مش موجود.</div></div>');
     var hasEssay=qs.some(function(q){return q.kind==='essay'});
-    var h='<div class="card"><div class="row"><h1 style="flex:1">'+esc(ex.title)+'</h1><button class="s" onclick="go(\'/t/g/'+(ex.grade_id||'none')+'\')">رجوع</button></div><p class="muted">لينك الطلبة: <code>'+esc(location.href.split('#')[0]+'#/e/'+ex.code)+'</code> '+(ex.published?'':'(الامتحان مش منشور)')+'</p>'
-      +(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط الدرجات</span></div></div>'})()
-      +'<div class="row"><button class="s" id="csv">تنزيل CSV</button></div>';
+    function listHtml(){var h='<div>'+(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط الدرجات</span></div></div>'})()+'<div class="row"><button class="s" id="csv">تنزيل CSV</button></div>';
     if(!at.length)h+='<p class="muted">لسه مفيش حد سلّم.</p>';
-    else{h+='<div class="tw"><table><tr><th>الاسم</th><th>تلقائي</th><th>المقالي</th><th>النهائي</th><th></th></tr>';
+    else{h+='<div class="tw"><table><tr><th>الاسم</th><th>اختياري</th><th>المقالي</th><th>النهائي</th><th></th></tr>';
       at.forEach(function(a){h+='<tr><td>'+esc(a.student_name)+(a.late?' <span class="tag">متأخر</span>':'')+(a.left_page?'<div><span class="tag bad">سُلّم تلقائيًا: خرج من الصفحة</span></div>':'')+(a.submitted_at?'':' <span class="tag">لسه بيحل</span>')+'</td><td>'+(a.submitted_at?a.auto_score+' / '+a.auto_total:'-')+'</td><td>'+(a.essay_total>0?(a.graded?'اتصحح':'محتاج تصحيح'):'-')+'</td><td>'+(a.final_score!=null?esc(a.final_score):'-')+'</td><td><button class="s" data-v="'+a.id+'">فتح</button> <button class="d" data-x="'+a.id+'">مسح</button></td></tr>'});
       h+='</table></div>';}
+      return h+'</div>'}
+    var lastJ=JSON.stringify(at),myHash=location.hash;
+    function stamp(){var d=new Date(),p=function(n){return (n<10?'0':'')+n},now=at.filter(function(a){return !a.submitted_at}).length;$('lv').textContent='بيحلوا دلوقتي: '+now+' - بيتحدّث لوحده كل 10 ثواني (آخر تحديث '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+')'}
+    function renderList(){$('lst').innerHTML=listHtml();stamp()}
+    var h='<div class="card"><div class="row"><h1 style="flex:1">'+esc(ex.title)+'</h1><button class="s" onclick="go(\'/t/g/'+(ex.grade_id||'none')+'\')">رجوع</button></div><p class="muted">لينك الطلبة: <code>'+esc(location.href.split('#')[0]+'#/e/'+ex.code)+'</code> '+(ex.published?'':'(الامتحان مش منشور)')+'</p>'
+      +'<div class="muted" id="lv"></div><div id="lst"></div>';
     html(h+'<div id="dt"></div></div>');
-    $('csv').onclick=function(){
-      var L=['الاسم,الدرجة التلقائية,من,درجة المقالي,النهائي,متأخر'];
+    renderList();
+    if(window._rt)clearInterval(window._rt);
+    window._rt=setInterval(function(){
+      if(!$('lst')||location.hash!==myHash){clearInterval(window._rt);return}
+      if(document.hidden||document.getElementById('dov'))return;
+      db('attempts?exam_id=eq.'+id+'&order=started_at.desc','GET').then(function(n){
+        if(!$('lst')||location.hash!==myHash)return;
+        var j=JSON.stringify(n);if(j!==lastJ){lastJ=j;at=n;renderList()}else stamp()
+      },function(){})
+    },10000);
+    var csvDl=function(){
+      var L=['الاسم,الدرجة الاختيارية,من,درجة المقالي,النهائي,متأخر'];
       at.forEach(function(a){var eg=Object.keys(a.essay_grades||{}).reduce(function(s,k){return s+Number(a.essay_grades[k]||0)},0);L.push([a.student_name,a.auto_score,a.auto_total,a.graded?eg:'',a.final_score==null?'':a.final_score,a.late?'نعم':''].map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(','))});
       var b=new Blob(['\ufeff'+L.join('\n')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='results.csv';l.click();
     };
     app.onclick=function(ev){var b=ev.target,k;
+      if(b.id==='csv')return csvDl();
       if(k=b.getAttribute&&b.getAttribute('data-v'))view(at.filter(function(a){return a.id===k})[0]);
-      else if(k=b.getAttribute&&b.getAttribute('data-x')){if(confirm('مسح المحاولة دي؟ الطالب هيقدر يحل الامتحان من جديد.'))db('attempts?id=eq.'+k,'DELETE').then(function(){teacherResults(id)})}};
+      else if(k=b.getAttribute&&b.getAttribute('data-x')){var kk=k;dlg('مسح المحاولة دي؟ الطالب هيقدر يحل الامتحان من جديد.',{ok:'مسح',no:'إلغاء',danger:1}).then(function(y){if(y)db('attempts?id=eq.'+kk,'DELETE').then(function(){teacherResults(id)})})}};
     function view(a){
       var d='<h2>'+esc(a.student_name)+'</h2>';
       qs.forEach(function(q,i){
