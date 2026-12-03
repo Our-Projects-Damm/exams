@@ -346,7 +346,7 @@ function studentDone(r){
     h+='<svg class="ring" viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><circle cx="60" cy="60" r="52" fill="none" stroke="#1a2744" stroke-width="10"/><circle class="arc" cx="60" cy="60" r="52" fill="none" stroke="url(#rg)" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" style="--off:'+off+'"/><text id="pcn" x="60" y="68" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="26" font-weight="800" fill="#fff">0%</text></svg>';
   }else h+=hero();
   h+='<div class="msgbig">'+m+'</div><h1>تم تسليم الإجابات</h1>';
-  if(r.left_page)h+='<div class="note err">رايح فين يا مهزق يا غشاش تم تسليم امتحانك تلقائيًا لأنك خرجت من صفحة الامتحان.</div>';
+  if(r.left_page)h+='<div class="note err">تم تسليم امتحانك تلقائيًا لأنك خرجت من صفحة الامتحان.</div>';
   if(has)h+='<div class="note ok">درجة الأسئلة التلقائية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
   if(r.has_essay)h+='<p class="muted">الأسئلة المقالية هتتصحح من المدرّس.</p>';
   if(r.late)h+='<p class="muted">اتسلّمت بعد انتهاء الوقت.</p>';
@@ -354,10 +354,10 @@ function studentDone(r){
   if(has){var n=0,t=setInterval(function(){n=Math.min(pct,n+Math.max(1,Math.round(pct/30)));var e=$('pcn');if(e)e.textContent=n+'%';if(n>=pct)clearInterval(t)},45);if(pct>=60)confetti()}
 }
 
-// ---------- المعلمة ----------
+// ---------المدرس ----------
 function teacherGrades(){
   if(!session)return loginView();
-  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية (مثلا: تالتة إعدادي)</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
+  html('<div class="card">'+hero(1)+'<div class="row"><h1 style="flex:1">السنين الدراسية</h1><button class="s" id="lo">خروج</button></div><div class="note" id="who">الحساب: <b dir="ltr">'+esc(whoami())+'</b> - بتشوف سنينك وامتحاناتك انت بس.</div><div class="box"><label>أضف سنة دراسية</label><div class="row"><input type="text" id="gn" maxlength="100" style="flex:1" placeholder="اسم السنة الدراسية"><button class="p" id="ga">إضافة</button></div><div id="ge"></div></div><div id="gl" class="muted">بنحمّل...</div></div>');
   $('lo').onclick=function(){saveSess(null);loginView()};
   var load=function(){
     Promise.all([db('grades?select=id,name&order=created_at.asc','GET'),db('exams?select=id,grade_id','GET')]).then(function(r){
