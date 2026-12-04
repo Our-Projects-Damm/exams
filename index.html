@@ -182,7 +182,7 @@ function dlg(msg,o){o=o||{};return new Promise(function(res){
   var n=ov.querySelector('#dno');if(n)n.onclick=function(){close(inp?null:false)};
   ov.onclick=function(e){if(e.target===ov&&!o.alert)close(inp?null:false)};
 })}
-var MSG={exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
+var MSG={bad_phone:'رقم هاتف ولي الأمر مش صح. اكتب رقم موبايل مصري زي 01012345678.',exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
 function msg(e){var m=(e&&e.message)||String(e);return MSG[m]||('حصل خطأ: '+m)}
 
 // ---------- طبقة الاتصال (من غير أي مكتبة خارجية) ----------
@@ -229,15 +229,21 @@ function home(){
 }
 
 // ---------- الطالب ----------
+function normPhone(v){var d=String(v||'').replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-1632}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-1776}).replace(/[\s\-().]/g,'');
+  if(d.indexOf('+20')===0)d='0'+d.slice(3);else if(d.indexOf('0020')===0)d='0'+d.slice(4);else if(/^20\d{10}$/.test(d))d='0'+d.slice(2);
+  return /^01[0125]\d{8}$/.test(d)?d:''}
 function studentStart(code){
   var tok=localStorage.getItem('att_'+code);
   if(tok)return rpc('get_attempt',{p_token:tok}).then(function(a){a.submitted?studentDone(a):studentExam(code,a)},function(){localStorage.removeItem('att_'+code);studentStart(code)});
   html('<div class="card"><p class="muted">بنحمّل الامتحان...</p></div>');
   rpc('exam_info',{p_code:code}).then(function(i){
-    html('<div class="card">'+hero()+'<h1>'+esc(i.title)+'</h1><div class="chips"><span class="qt">'+ICON.list+i.question_count+' سؤال</span>'+(i.duration_minutes>0?'<span class="qt">'+ICON.clock+i.duration_minutes+' دقيقة</span>':'<span class="qt">'+ICON.clock+'من غير وقت</span>')+'</div>'+(i.duration_minutes>0?'<p class="muted">التوقيت بيبدأ أول ما تدوس "ابدأ".</p>':'')+(i.lock_on_leave?'<div class="note err"><b>تنبيه:</b> لو خرجت من صفحة الامتحان (تبويب تاني أو تطبيق تاني) هيتسلم امتحانك تلقائيًا بالإجابات اللي كتبتها.</div>':'')+'<label>اسمك بالكامل</label><input type="text" id="nm" maxlength="80"><div id="er"></div><button class="p big" id="go">ابدأ الامتحان</button></div>');
+    html('<div class="card">'+hero()+'<h1>'+esc(i.title)+'</h1><div class="chips"><span class="qt">'+ICON.list+i.question_count+' سؤال</span>'+(i.duration_minutes>0?'<span class="qt">'+ICON.clock+i.duration_minutes+' دقيقة</span>':'<span class="qt">'+ICON.clock+'من غير وقت</span>')+'</div>'+(i.duration_minutes>0?'<p class="muted">التوقيت بيبدأ أول ما تدوس "ابدأ".</p>':'')+(i.lock_on_leave?'<div class="note err"><b>تنبيه:</b> لو خرجت من صفحة الامتحان (تبويب تاني أو تطبيق تاني) هيتسلم امتحانك تلقائيًا بالإجابات اللي كتبتها.</div>':'')+'<label>اسمك بالكامل</label><input type="text" id="nm" maxlength="80"><label>رقم هاتف ولي الأمر</label><input type="tel" id="pp" maxlength="20" inputmode="tel" placeholder="01012345678" style="direction:ltr;text-align:right"><div id="er"></div><button class="p big" id="go">ابدأ الامتحان</button></div>');
     $('go').onclick=function(){
+      var ph=normPhone($('pp').value);
+      if(!ph){$('er').innerHTML='<div class="note err">'+esc(MSG.bad_phone)+'</div>';return}
       $('go').disabled=true;
-      rpc('start_attempt',{p_code:code,p_name:$('nm').value}).then(function(a){localStorage.setItem('att_'+code,a.token);studentExam(code,a)},function(e){$('go').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
+      var setPh=function(tok,n){return rpc('set_parent_phone',{p_token:tok,p_phone:ph}).catch(function(){return n>0?setPh(tok,n-1):null})};
+      rpc('start_attempt',{p_code:code,p_name:$('nm').value}).then(function(a){localStorage.setItem('att_'+code,a.token);return setPh(a.token,2).then(function(){studentExam(code,a)})},function(e){$('go').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
     };
   },function(e){html('<div class="card"><div class="note err">'+esc(msg(e))+'</div></div>')});
 }
@@ -567,8 +573,8 @@ function teacherResults(id){
     var hasEssay=qs.some(function(q){return q.kind==='essay'});
     function listHtml(){var h='<div>'+(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط الدرجات</span></div></div>'})()+'<div class="row"><button class="s" id="csv">تنزيل CSV</button></div>';
     if(!at.length)h+='<p class="muted">لسه مفيش حد سلّم.</p>';
-    else{h+='<div class="tw"><table><tr><th>الاسم</th><th>اختياري</th><th>المقالي</th><th>النهائي</th><th></th></tr>';
-      at.forEach(function(a){h+='<tr><td>'+esc(a.student_name)+(a.late?' <span class="tag">متأخر</span>':'')+(a.left_page?'<div><span class="tag bad">سُلّم تلقائيًا: خرج من الصفحة</span></div>':'')+(a.submitted_at?'':' <span class="tag">لسه بيحل</span>')+'</td><td>'+(a.submitted_at?a.auto_score+' / '+a.auto_total:'-')+'</td><td>'+(a.essay_total>0?(a.graded?'اتصحح':'محتاج تصحيح'):'-')+'</td><td>'+(a.final_score!=null?esc(a.final_score):'-')+'</td><td><button class="s" data-v="'+a.id+'">فتح</button> <button class="d" data-x="'+a.id+'">مسح</button></td></tr>'});
+    else{h+='<div class="tw"><table><tr><th>الاسم</th><th>ولي الأمر</th><th>اختياري</th><th>المقالي</th><th>النهائي</th><th></th></tr>';
+      at.forEach(function(a){h+='<tr><td>'+esc(a.student_name)+(a.late?' <span class="tag">متأخر</span>':'')+(a.left_page?'<div><span class="tag bad">سُلّم تلقائيًا: خرج من الصفحة</span></div>':'')+(a.submitted_at?'':' <span class="tag">لسه بيحل</span>')+'</td><td dir="ltr" style="text-align:right">'+(a.parent_phone?esc(a.parent_phone):'-')+'</td><td>'+(a.submitted_at?a.auto_score+' / '+a.auto_total:'-')+'</td><td>'+(a.essay_total>0?(a.graded?'اتصحح':'محتاج تصحيح'):'-')+'</td><td>'+(a.final_score!=null?esc(a.final_score):'-')+'</td><td><button class="s" data-v="'+a.id+'">فتح</button> <button class="d" data-x="'+a.id+'">مسح</button></td></tr>'});
       h+='</table></div>';}
       return h+'</div>'}
     var lastJ=JSON.stringify(at),myHash=location.hash;
@@ -588,8 +594,8 @@ function teacherResults(id){
       },function(){})
     },10000);
     var csvDl=function(){
-      var L=['الاسم,الدرجة الاختيارية,من,درجة المقالي,النهائي,متأخر'];
-      at.forEach(function(a){var eg=Object.keys(a.essay_grades||{}).reduce(function(s,k){return s+Number(a.essay_grades[k]||0)},0);L.push([a.student_name,a.auto_score,a.auto_total,a.graded?eg:'',a.final_score==null?'':a.final_score,a.late?'نعم':''].map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(','))});
+      var L=['الاسم,رقم هاتف ولي الأمر,الدرجة الاختيارية,من,درجة المقالي,النهائي,متأخر'];
+      at.forEach(function(a){var eg=Object.keys(a.essay_grades||{}).reduce(function(s,k){return s+Number(a.essay_grades[k]||0)},0);L.push([a.student_name,a.parent_phone?"'"+a.parent_phone:'',a.auto_score,a.auto_total,a.graded?eg:'',a.final_score==null?'':a.final_score,a.late?'نعم':''].map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(','))});
       var b=new Blob(['\ufeff'+L.join('\n')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='results.csv';l.click();
     };
     app.onclick=function(ev){var b=ev.target,k;
@@ -597,7 +603,7 @@ function teacherResults(id){
       if(k=b.getAttribute&&b.getAttribute('data-v'))view(at.filter(function(a){return a.id===k})[0]);
       else if(k=b.getAttribute&&b.getAttribute('data-x')){var kk=k;dlg('مسح المحاولة دي؟ الطالب هيقدر يحل الامتحان من جديد.',{ok:'مسح',no:'إلغاء',danger:1}).then(function(y){if(y)db('attempts?id=eq.'+kk,'DELETE').then(function(){teacherResults(id)})})}};
     function view(a){
-      var d='<h2>'+esc(a.student_name)+'</h2>';
+      var d='<h2>'+esc(a.student_name)+'</h2>'+(a.parent_phone?'<div class="muted">رقم هاتف ولي الأمر: <span dir="ltr">'+esc(a.parent_phone)+'</span></div>':'');
       qs.forEach(function(q,i){
         var v=(a.answers||{})[q.id],shown,key='';
         if(q.kind==='mcq'){shown=v==null?'(من غير إجابة)':esc((q.options||[])[v]);key='الصح: <span class="key">'+esc(q.options[q.answer_key.correct])+'</span>'}
