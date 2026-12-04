@@ -54,6 +54,14 @@ button:disabled{opacity:.45;cursor:default;animation:none}
 .qt{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--teal);background:var(--teal-l);border-radius:20px;padding:2px 10px}
 .qt svg{width:16px;height:16px}
 .qp{font-size:18px;font-weight:700;margin:6px 0 10px}
+.qp,.opt{white-space:pre-wrap}
+.cc{direction:ltr;text-align:left;margin:10px 0;border-radius:14px;overflow:hidden;background:#1c1c1e;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:400}
+.cc .ch{display:flex;align-items:center;gap:7px;padding:9px 14px;background:#2a2a2d}
+.cc .ch i{width:11px;height:11px;border-radius:50%;display:inline-block}.cc .ch i:nth-child(1){background:#ff5f56}.cc .ch i:nth-child(2){background:#ffbd2e}.cc .ch i:nth-child(3){background:#27c93f}
+.cc .ch b{margin-inline-start:8px;color:#9a9aa0;font:600 12px ui-monospace,Consolas,monospace}
+.cc pre{margin:0;padding:14px 16px;overflow-x:auto;font:700 16px/1.7 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;color:#f2f2f2;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.cc .xk{color:#ff8a65}.cc .xs{color:#7ee787}.cc .xn{color:#7ee787}.cc .xf{color:#a0a0a6}.cc .xc{color:#7d7d84;font-style:italic;font-weight:400}.cc .xo{color:#ffb74d}.cc .xa{color:#ff8a65}.cc .xd{color:#7ee787}
+.opt .cc{flex:1;margin:0}.opt .cc pre{padding:10px 14px;font-size:14px}.opt .cc{min-width:0}
 .qimg{display:block;max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line);margin:8px auto;background:#fff}
 .q .pts,.qcard .pts{font-size:12px;color:var(--ink2);margin-right:auto}
 .opt{display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin:7px 0;cursor:pointer;background:var(--sand);color:var(--ink);transition:transform .15s,border-color .2s,background .2s}
@@ -236,6 +244,13 @@ function studentStart(code){
 function shufPerm(n,key){var h=2166136261;for(var i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
   var r=function(){h+=0x6D2B79F5;var t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
   var p=[];for(var i=0;i<n;i++)p.push(i);for(var i=n-1;i>0;i--){var j=Math.floor(r()*(i+1)),x=p[i];p[i]=p[j];p[j]=x}return p}
+function hl(c){var re=/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(let|const|var|function|return|if|else|for|while|true|false|null|undefined|new|switch|case|break|continue)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$.]*)(?=\()|(===?|!==?|<=|>=|<|>)|(=|\+|-|\*|\/)/g,o='',l=0,m;
+  while((m=re.exec(c))){o+=esc(c.slice(l,m.index));var t=m[1]?'c':m[2]?'s':m[3]?'k':m[4]?'n':m[5]?'f':m[6]?'o':'a';o+='<span class="x'+t+'">'+esc(m[0])+'</span>';l=m.index+m[0].length}
+  return o+esc(c.slice(l))}
+function isCode(t){return /[;{}=()]/.test(t)}
+function codeCard(c,head){return '<div class="cc">'+(head?'<div class="ch"><i></i><i></i><i></i><b>'+esc(head)+'</b></div>':'')+'<pre>'+hl(c)+'</pre></div>'}
+function qtxt(t){var i=t.indexOf('\n');if(i<0)return esc(t);var r=t.slice(i+1);return esc(t.slice(0,i))+(isCode(r)?codeCard(r,'code.js'):codeCard(r,'output'))}
+function otxt(o){return /[\n;{}()=]/.test(o)?codeCard(o,''):esc(o)}
 function studentExam(code,a){
   var qs=shufPerm(a.questions.length,'q'+a.token).map(function(i){return a.questions[i]}),draftKey='dr_'+a.token,dr={};try{dr=JSON.parse(localStorage.getItem(draftKey)||'{}')}catch(e){}
   var off=new Date(a.server_now).getTime()-Date.now();
@@ -248,11 +263,11 @@ function studentExam(code,a){
   var h='<div class="topbar" id="tb"><div id="tl" class="tl"></div><div class="prog"><i id="pb"></i></div><div class="pc" id="pc"></div></div><div class="card"><h1>'+esc(a.title)+'</h1>';
   qs.forEach(function(q,i){
     var pq=qparse(q.prompt),tf0=q.kind==='mcq'&&q.options&&q.options.length===2&&q.options[0]==='صح'&&q.options[1]==='غلط',kt=KIND_TXT[tf0?'tf':q.kind]||KIND_TXT.essay;
-    h+='<div class="qcard" style="animation-delay:'+(Math.min(i,8)*70)+'ms"><div class="qh"><span class="qn">'+(i+1)+'</span><span class="qt">'+ICON[kt[0]]+kt[1]+'</span><span class="pts">'+q.points+' درجة</span></div><div class="qp">'+esc(pq.text).replace(/\n/g,'<br>')+'</div>'+(pq.img?imgTag(pq.img):'');
+    h+='<div class="qcard" style="animation-delay:'+(Math.min(i,8)*70)+'ms"><div class="qh"><span class="qn">'+(i+1)+'</span><span class="qt">'+ICON[kt[0]]+kt[1]+'</span><span class="pts">'+q.points+' درجة</span></div><div class="qp">'+qtxt(pq.text)+'</div>'+(pq.img?imgTag(pq.img):'');
     if(q.kind==='mcq'){
       var tf=q.options&&q.options.length===2&&q.options[0]==='صح'&&q.options[1]==='غلط';
       h+=tf?'<div class="tfrow">':'';
-      var oo=q.options||[];(tf?oo.map(function(_,i){return i}):shufPerm(oo.length,'o'+a.token+q.id)).forEach(function(k){var o=oo[k];h+='<label class="opt'+(dr[q.id]==k?' sel':'')+'"><input type="radio" name="q'+i+'" value="'+k+'" '+(dr[q.id]==k?'checked':'')+'> '+esc(o)+'</label>'});
+      var oo=q.options||[];(tf?oo.map(function(_,i){return i}):shufPerm(oo.length,'o'+a.token+q.id)).forEach(function(k){var o=oo[k];h+='<label class="opt'+(dr[q.id]==k?' sel':'')+'"><input type="radio" name="q'+i+'" value="'+k+'" '+(dr[q.id]==k?'checked':'')+'> '+otxt(o)+'</label>'});
       h+=tf?'</div>':'';
     }
     else if(q.kind==='fill'){h+='<input type="text" data-q="'+q.id+'" value="'+esc(dr[q.id]||'')+'" placeholder="اكتب الإجابة">'}
@@ -456,7 +471,7 @@ function teacherNew(gid){
       h+='<div class="box"><div class="row"><b style="flex:1">سؤال '+(i+1)+' - '+NAMES[q.kind]+'</b><button class="d" data-rm="'+i+'">حذف</button></div>'
        +'<label>'+(q.kind==='match'?'نص السؤال (مثلا: وصّل كل مصطلح بمعناه)':q.kind==='order'?'نص السؤال (مثلا: رتّب الكلمات لتكوين جملة صحيحة)':'نص السؤال'+(q.kind==='fill'?' (اكتب ____ مكان الفراغ)':''))+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
       h+=imgBlock(q,i);
-      if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><input type="text" data-f="o'+k+i+'" value="'+esc(q.options[k])+'" placeholder="اختيار '+(k+1)+'" style="flex:1"></div>';h+='<div class="muted">حدد الدايرة جنب الإجابة الصح.</div>'}
+      if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><textarea data-f="o'+k+i+'" rows="'+Math.min(8,Math.max(1,String(q.options[k]).split('\n').length))+'" placeholder="اختيار '+(k+1)+'" style="flex:1;font-family:ui-monospace,Consolas,monospace">'+esc(q.options[k])+'</textarea></div>';h+='<div class="muted">حدد الدايرة جنب الإجابة الصح.</div>'}
       if(q.kind==='tf')h+='<label>الإجابة الصح</label><div class="row"><label class="opt"><input type="radio" name="cr'+i+'" value="0" '+(q.correct===0?'checked':'')+' style="width:auto"> صح</label><label class="opt"><input type="radio" name="cr'+i+'" value="1" '+(q.correct===1?'checked':'')+' style="width:auto"> غلط</label></div>';
       if(q.kind==='fill')h+='<label>الإجابات المقبولة (واحدة في كل سطر)</label><textarea data-f="a'+i+'" style="min-height:60px">'+esc(q.accepted)+'</textarea>';
       if(q.kind==='match')h+='<label>الأزواج: كل سطر "الكلمة = معناها" (من ٢ لـ ١٠ أسطر). الطالب هيشوف المعاني متلخبطة.</label><textarea data-f="m'+i+'" style="min-height:110px" placeholder="CPU = وحدة المعالجة المركزية&#10;RAM = الذاكرة العشوائية">'+esc(q.pairs)+'</textarea>';
