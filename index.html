@@ -30,7 +30,7 @@ h1{font-size:25px;margin:0 0 8px;background:linear-gradient(90deg,#fff 30%,#22d3
 h2{font-size:19px;margin:20px 0 8px}
 .muted{color:var(--ink2);font-size:14px}
 label{display:block;font-size:14px;color:var(--ink2);margin:12px 0 4px}
-input[type=text],input[type=email],input[type=password],input[type=number],textarea,select{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--ink);background:var(--sand);transition:border-color .2s,box-shadow .2s}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],textarea,select{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--ink);background:var(--sand);transition:border-color .2s,box-shadow .2s}
 input[type=file]{color:var(--ink2);font-size:13px;max-width:100%}
 input:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(34,211,238,.25)}
 textarea{min-height:110px;resize:vertical}
@@ -185,7 +185,7 @@ function dlg(msg,o){o=o||{};return new Promise(function(res){
   var n=ov.querySelector('#dno');if(n)n.onclick=function(){close(inp?null:false)};
   ov.onclick=function(e){if(e.target===ov&&!o.alert)close(inp?null:false)};
 })}
-var MSG={bad_phone:'رقم هاتف ولي الأمر مش صح. اكتب رقم موبايل مصري زي 01012345678.',exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
+var MSG={bad_phone:'رقم هاتف ولي الأمر مش صح. اكتب رقم موبايل مصري صحيح.',exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
 function msg(e){var m=(e&&e.message)||String(e);return MSG[m]||('حصل خطأ: '+m)}
 
 // ---------- طبقة الاتصال (من غير أي مكتبة خارجية) ----------
@@ -240,7 +240,7 @@ function studentStart(code){
   if(tok)return rpc('get_attempt',{p_token:tok}).then(function(a){a.submitted?studentDone(a):studentExam(code,a)},function(){localStorage.removeItem('att_'+code);studentStart(code)});
   html('<div class="card"><p class="muted">بنحمّل الامتحان...</p></div>');
   rpc('exam_info',{p_code:code}).then(function(i){
-    html('<div class="card">'+hero()+'<h1>'+esc(i.title)+'</h1><div class="chips"><span class="qt">'+ICON.list+i.question_count+' سؤال</span>'+(i.duration_minutes>0?'<span class="qt">'+ICON.clock+i.duration_minutes+' دقيقة</span>':'<span class="qt">'+ICON.clock+'من غير وقت</span>')+'</div>'+(i.duration_minutes>0?'<p class="muted">التوقيت بيبدأ أول ما تدوس "ابدأ".</p>':'')+(i.lock_on_leave?'<div class="note err"><b>تنبيه:</b> لو خرجت من صفحة الامتحان (تبويب تاني أو تطبيق تاني) هيتسلم امتحانك تلقائيًا بالإجابات اللي كتبتها.</div>':'')+'<label>اسمك بالكامل</label><input type="text" id="nm" maxlength="80"><label>رقم هاتف ولي الأمر</label><input type="tel" id="pp" maxlength="20" inputmode="tel" placeholder="01012345678" style="direction:ltr;text-align:right"><div id="er"></div><button class="p big" id="go">ابدأ الامتحان</button></div>');
+    html('<div class="card">'+hero()+'<h1>'+esc(i.title)+'</h1><div class="chips"><span class="qt">'+ICON.list+i.question_count+' سؤال</span>'+(i.duration_minutes>0?'<span class="qt">'+ICON.clock+i.duration_minutes+' دقيقة</span>':'<span class="qt">'+ICON.clock+'من غير وقت</span>')+'</div>'+(i.duration_minutes>0?'<p class="muted">التوقيت بيبدأ أول ما تدوس "ابدأ".</p>':'')+(i.lock_on_leave?'<div class="note err"><b>تنبيه:</b> لو خرجت من صفحة الامتحان (تبويب تاني أو تطبيق تاني) هيتسلم امتحانك تلقائيًا بالإجابات اللي كتبتها.</div>':'')+'<label>اسمك بالكامل</label><input type="text" id="nm" maxlength="80"><label>رقم هاتف ولي الأمر</label><input type="tel" id="pp" maxlength="20" inputmode="tel"><div id="er"></div><button class="p big" id="go">ابدأ الامتحان</button></div>');
     $('go').onclick=function(){
       var ph=normPhone($('pp').value);
       if(!ph){$('er').innerHTML='<div class="note err">'+esc(MSG.bad_phone)+'</div>';return}
