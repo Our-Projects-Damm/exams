@@ -56,6 +56,9 @@ button:disabled{opacity:.45;cursor:default;animation:none}
 .qp{font-size:18px;font-weight:700;margin:6px 0 10px}
 .qp,.opt{white-space:pre-wrap}
 .cc{direction:ltr;text-align:left;margin:10px 0;border-radius:14px;overflow:hidden;background:#1c1c1e;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:400}
+.q.ok{border-right:4px solid #34d399!important}.q.bad{border-right:4px solid #fb7185!important}.q.part{border-right:4px solid #fbbf24!important}
+.mk{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;margin-inline-start:6px}.mk.ok{background:rgba(52,211,153,.18);color:#34d399}.mk.bad{background:rgba(251,113,133,.18);color:#fb7185}.mk.part{background:rgba(251,191,36,.18);color:#fbbf24}
+.sm{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .cc .ch{display:flex;align-items:center;gap:7px;padding:9px 14px;background:#2a2a2d}
 .cc .ch i{width:11px;height:11px;border-radius:50%;display:inline-block}.cc .ch i:nth-child(1){background:#ff5f56}.cc .ch i:nth-child(2){background:#ffbd2e}.cc .ch i:nth-child(3){background:#27c93f}
 .cc .ch b{margin-inline-start:8px;color:#9a9aa0;font:600 12px ui-monospace,Consolas,monospace}
@@ -602,16 +605,27 @@ function teacherResults(id){
       if(b.id==='csv')return csvDl();
       if(k=b.getAttribute&&b.getAttribute('data-v'))view(at.filter(function(a){return a.id===k})[0]);
       else if(k=b.getAttribute&&b.getAttribute('data-x')){var kk=k;dlg('مسح المحاولة دي؟ الطالب هيقدر يحل الامتحان من جديد.',{ok:'مسح',no:'إلغاء',danger:1}).then(function(y){if(y)db('attempts?id=eq.'+kk,'DELETE').then(function(){teacherResults(id)})})}};
+    function nz(t){return String(t==null?'':t).toLowerCase().replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-1632}).replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627').replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647').replace(/\u0640/g,'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim()}
+    function stat(q,v){
+      if(q.kind==='essay')return 'essay';
+      if(v==null||v===''||(Array.isArray(v)&&!v.length))return 'bad';
+      if(q.kind==='mcq')return Number(v)===Number(q.answer_key.correct)?'ok':'bad';
+      if(q.kind==='fill'){var nv=nz(v);return (q.answer_key.accepted||[]).some(function(x){return nz(x)!==''&&nz(x)===nv})?'ok':'bad'}
+      if(q.kind==='match'){var mp=q.answer_key.map,c=0;mp.forEach(function(m,k){if(v[k]===m)c++});return c===mp.length?'ok':c===0?'bad':'part'}
+      if(q.kind==='order'){var w=Array.isArray(v)?v.map(function(j){return q.options[j]}):[],kw=q.answer_key.words||[];return w.length===kw.length&&w.every(function(x,i){return x===kw[i]})?'ok':'bad'}
+      return 'bad'}
     function view(a){
       var d='<h2>'+esc(a.student_name)+'</h2>'+(a.parent_phone?'<div class="muted">رقم هاتف ولي الأمر: <span dir="ltr">'+esc(a.parent_phone)+'</span></div>':'');
+      var ST=qs.map(function(q){return a.submitted_at?stat(q,(a.answers||{})[q.id]):'essay'}),cnt={ok:0,bad:0,part:0};ST.forEach(function(x){if(cnt[x]!=null)cnt[x]++});
+      if(a.submitted_at)d+='<div class="sm"><span class="mk ok">✓ صح: '+cnt.ok+'</span><span class="mk bad">✗ غلط: '+cnt.bad+'</span>'+(cnt.part?'<span class="mk part">جزئي: '+cnt.part+'</span>':'')+'</div>';
       qs.forEach(function(q,i){
-        var v=(a.answers||{})[q.id],shown,key='';
-        if(q.kind==='mcq'){shown=v==null?'(من غير إجابة)':esc((q.options||[])[v]);key='الصح: <span class="key">'+esc(q.options[q.answer_key.correct])+'</span>'}
+        var v=(a.answers||{})[q.id],shown,key='',sx=ST[i];
+        if(q.kind==='mcq'){shown=v==null?'(من غير إجابة)':otxt(String((q.options||[])[v]));key='الصح: <span class="key">'+otxt(String(q.options[q.answer_key.correct]))+'</span>'}
         else if(q.kind==='fill'){shown=v==null?'(من غير إجابة)':esc(v);key='المقبول: <span class="key">'+esc((q.answer_key.accepted||[]).join(' / '))+'</span>'}
         else if(q.kind==='match'){var mp=q.answer_key.map,Rr=q.options.right;shown='';q.options.left.forEach(function(l,k){var c=v&&v[k]!=null?v[k]:null,okk=c===mp[k];shown+='<div>'+esc(l)+' ← '+(c===null?'(فاضي)':esc(Rr[c]))+' <span class="'+(okk?'key':'bad')+'">'+(okk?'✓':'✗ الصح: '+esc(Rr[mp[k]]))+'</span></div>'});}
         else if(q.kind==='order'){var wq=Array.isArray(v)?v.map(function(j){return q.options[j]}).join(' '):'';shown=wq?esc(wq):'(من غير إجابة)';key='الصح: <span class="key">'+esc(q.answer_key.words.join(' '))+'</span>'}
         else shown=v==null?'(من غير إجابة)':esc(v).replace(/\n/g,'<br>');
-        d+='<div class="q"><b>'+(i+1)+'. '+esc(qparse(q.prompt).text)+'</b> <span class="pts">('+q.points+')</span>'+(qparse(q.prompt).img?imgTag(qparse(q.prompt).img):'')+'<div>إجابتها: '+shown+'</div>'+(key?'<div class="muted">'+key+'</div>':'');
+        d+='<div class="q '+(sx==='essay'?'':sx)+'"><b>'+(i+1)+'.</b> <span class="pts">('+q.points+')</span>'+(sx==='ok'?'<span class="mk ok">✓ صح</span>':sx==='bad'?'<span class="mk bad">✗ غلط</span>':sx==='part'?'<span class="mk part">جزئي</span>':'')+'<div class="qp" style="font-size:16px">'+qtxt(qparse(q.prompt).text)+'</div>'+(qparse(q.prompt).img?imgTag(qparse(q.prompt).img):'')+'<div>إجابة الطالب: '+shown+'</div>'+(key?'<div class="muted">'+key+'</div>':'');
         if(q.kind==='essay'){var g=(a.essay_grades||{})[q.id];d+='<label>الدرجة (من '+q.points+')</label><input type="number" min="0" max="'+q.points+'" step="0.5" data-g="'+q.id+'" value="'+(g==null?'':esc(g))+'" style="max-width:120px">'}
         d+='</div>';
       });
