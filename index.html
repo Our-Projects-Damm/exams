@@ -58,6 +58,9 @@ button:disabled{opacity:.45;cursor:default;animation:none}
 .cc{direction:ltr;text-align:left;margin:10px 0;border-radius:14px;overflow:hidden;background:#1c1c1e;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:400}
 .q.ok{border-right:4px solid #34d399!important}.q.bad{border-right:4px solid #fb7185!important}.q.part{border-right:4px solid #fbbf24!important}
 .mk{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;margin-inline-start:6px}.mk.ok{background:rgba(52,211,153,.18);color:#34d399}.mk.bad{background:rgba(251,113,133,.18);color:#fb7185}.mk.part{background:rgba(251,191,36,.18);color:#fbbf24}
+.veil{position:fixed;inset:0;z-index:9999;background:#060a16;display:flex;align-items:center;justify-content:center;padding:22px}
+.veilcard{max-width:420px;text-align:center}
+.veilcard h2{margin:6px 0 8px}
 .lockic{font-size:46px;text-align:center;margin:4px 0 6px;filter:drop-shadow(0 6px 16px rgba(34,211,238,.35))}
 .locked h1{text-align:center}.locked .note{margin-top:10px}
 .sm{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -208,8 +211,9 @@ function call(path,opt){
   },function(){throw new Error('مفيش اتصال بقاعدة البيانات. يرجى التأكد من النت والمحاولة مرة تانية.')});
 }
 function rpc(name,args){return call('/rest/v1/rpc/'+name,{method:'POST',body:args})}
-function submitAttempt(token,answers,left,ex){
-  var bodies=[{p_token:token,p_answers:answers||{},p_left:!!left,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0},
+function submitAttempt(token,answers,left,ex,fo){
+  var bodies=[{p_token:token,p_answers:answers||{},p_left:!!left,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0,p_focus:(fo&&fo.n)||0,p_focus_ms:(fo&&fo.ms)||0},
+              {p_token:token,p_answers:answers||{},p_left:!!left,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0},
               {p_token:token,p_answers:answers||{},p_left:!!left},
               {p_token:token,p_answers:answers||{}}];
   var go=function(i){return rpc('submit_attempt',bodies[i]).catch(function(e){
@@ -252,13 +256,17 @@ function ansKeyOf(t){return 'ans_'+t}
 function exKey(t){return 'ex_'+t}
 function exStats(t){var o={c:0,ms:0};try{o=JSON.parse(localStorage.getItem(exKey(t))||'null')||o}catch(e){}return o}
 function exSave(t,o){try{localStorage.setItem(exKey(t),JSON.stringify(o))}catch(e){}}
+function foKey(t){return 'fo_'+t}
+function foStats(t){var o={n:0,ms:0};try{o=JSON.parse(localStorage.getItem(foKey(t))||'null')||o}catch(e){}return o}
+function foSave(t,o){try{localStorage.setItem(foKey(t),JSON.stringify(o))}catch(e){}}
 function lockCard(msg,extra,pending,retry){
   html('<div class="card locked"><div class="lockic">🔒</div><h1>الامتحان اتقفل</h1><div class="note err">'+esc(msg)+'</div>'+(extra||'')+'<p class="muted">مش هينفع ترجع تكمل الامتحان أو تحل تاني. لو ده حصل بالغلط كلم مدرّسك.</p>'+(pending?'<div class="muted" id="lkr">بنحاول نحفظ إجاباتك...</div><button class="p" id="lkgo">حاول تحفظ تاني</button>':'')+'</div>');
   var b=$('lkgo');if(b&&retry)b.onclick=retry;
 }
-function tryClose(token,ans,ex,cb){
+function tryClose(token,ans,ex,fo,cb){
   var url=SUPABASE_URL+'/rest/v1/rpc/submit_attempt';
-  var bodies=[{p_token:token,p_answers:ans||{},p_left:true,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0},
+  var bodies=[{p_token:token,p_answers:ans||{},p_left:true,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0,p_focus:(fo&&fo.n)||0,p_focus_ms:(fo&&fo.ms)||0},
+              {p_token:token,p_answers:ans||{},p_left:true,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0},
               {p_token:token,p_answers:ans||{},p_left:true},
               {p_token:token,p_answers:ans||{}}];
   var send=function(i){
@@ -283,7 +291,7 @@ function lockedResume(a){
   var ans=null;try{ans=JSON.parse(localStorage.getItem(ansKeyOf(a.token))||'null')}catch(e){}
   var msg='تم إنهاء المحاولة لأنك خرجت من صفحة الامتحان.';
   var attempt=function(n){
-    tryClose(a.token,ans,exStats(a.token),function(ok,res,dup){
+    tryClose(a.token,ans,exStats(a.token),foStats(a.token),function(ok,res,dup){
       if(ok){try{localStorage.removeItem(ansKeyOf(a.token))}catch(e){}
         return finishClosed(a.token,res,a.title,dup)}
       lockCard(msg,'<div class="note err">مقدرناش نحفظ إجاباتك لسه. سيب الصفحة مفتوحة وهنحاول تاني لوحدنا.</div>',true,function(){attempt(n+1)});
@@ -410,23 +418,42 @@ function studentExam(code,a){
     if(busy)return;
     busy=true;$('sub').disabled=true;
     var ex=exStats(a.token);
-    submitAttempt(a.token,collect(),false,ex).then(function(r){
+    submitAttempt(a.token,collect(),false,ex,foStats(a.token)).then(function(r){
       closed=true;localStorage.removeItem(draftKey);clearInterval(window._tm);if(window._lockOff)window._lockOff();studentDone(Object.assign({title:a.title},r,{submitted:true}));
     },function(e){busy=false;$('sub').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+(auto?' - جرّب دوس تسليم تاني.':'')+'</div>'});
   }
   $('sub').onclick=function(){submit(false)};
   // ===== قفل الامتحان: خروج حقيقي = إنهاء فوري، خفاء الصفحة = مهلة ١٠ ثواني =====
-  var lkKey=lockKey(a.token),ansKey=ansKeyOf(a.token),closed=false,hiddenAt=0,ht=null,HIDE_LIMIT=3000;
-  function detach(){document.removeEventListener('visibilitychange',onVis);window.removeEventListener('pagehide',onHide);window.removeEventListener('beforeunload',onHide);window.removeEventListener('popstate',onPop);window.removeEventListener('hashchange',onPop);window._lockOff=null}
+  var lkKey=lockKey(a.token),ansKey=ansKeyOf(a.token),closed=false,hiddenAt=0,ht=null,HIDE_LIMIT=3000,fzAt=0;
+  function detach(){document.removeEventListener('visibilitychange',onVis);window.removeEventListener('pagehide',onHide);window.removeEventListener('beforeunload',onHide);window.removeEventListener('popstate',onPop);window.removeEventListener('hashchange',onPop);window.removeEventListener('blur',onBlurW);window.removeEventListener('focus',onFocusW);hideVeil();window._lockOff=null}
+  function showVeil(){
+    if(closed||document.hidden||$('veil'))return;
+    var v=document.createElement('div');v.id='veil';v.className='veil';
+    v.innerHTML='<div class="veilcard"><div class="lockic"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><h2>رجّع التركيز على الامتحان</h2><p class="muted">الصفحة مش في المقدمة، والسؤال مخفي لحد ما ترجع.</p><button class="p" id="veilbtn">رجّع الامتحان</button></div>';
+    document.body.appendChild(v);
+    var b=document.getElementById('veilbtn');if(b)b.onclick=hideVeil;
+  }
+  function hideVeil(){var v=$('veil');if(v&&v.parentNode)v.parentNode.removeChild(v)}
+  function onBlurW(){
+    if(closed||document.hidden)return;
+    if(!fzAt)fzAt=Date.now();
+    showVeil();
+  }
+  function onFocusW(){
+    hideVeil();
+    if(!fzAt)return;
+    var d=Date.now()-fzAt;fzAt=0;
+    var o=foStats(a.token);o.n+=1;o.ms+=Math.max(0,d);foSave(a.token,o);
+  }
   function tally(){var o=exStats(a.token);if(hiddenAt){o.c+=1;o.ms+=Math.max(0,Date.now()-hiddenAt);hiddenAt=0;exSave(a.token,o)}return o}
   function closeAttempt(){
     if(closed)return;closed=true;clearTimeout(ht);
-    var ans=collect(),ex=tally();
+    hideVeil();var ans=collect(),ex=tally();
     try{localStorage.setItem(lkKey,'1');localStorage.setItem(ansKey,JSON.stringify(ans))}catch(e){}
     clearInterval(window._tm);detach();
     var msg='تم إنهاء المحاولة لأنك خرجت من صفحة الامتحان.';
     var attempt=function(n){
-      tryClose(a.token,ans,ex,function(ok,res,dup){
+      tryClose(a.token,ans,ex,foStats(a.token),function(ok,res,dup){
         if(ok){try{localStorage.removeItem(ansKey)}catch(e){}return finishClosed(a.token,res,a.title,dup)}
         lockCard(msg,'<div class="note err">مقدرناش نحفظ إجاباتك لسه. سيب الصفحة مفتوحة وهنحاول تاني لوحدنا.</div>',true,function(){attempt(n+1)});
         if(n<60)setTimeout(function(){attempt(n+1)},8000);
@@ -449,6 +476,8 @@ function studentExam(code,a){
   window.addEventListener('beforeunload',onHide);
   window.addEventListener('popstate',onPop);
   window.addEventListener('hashchange',onPop);
+  window.addEventListener('blur',onBlurW);
+  window.addEventListener('focus',onFocusW);
   try{history.pushState({lk:1},'',location.href)}catch(e){}
 
   if(end){
@@ -657,7 +686,7 @@ function teacherResults(id){
     function listHtml(){var h='<div>'+(function(){var done=at.filter(function(a){return a.submitted_at}),pc=done.filter(function(a){return Number(a.auto_total)>0}).map(function(a){return Number(a.auto_score)/Number(a.auto_total)*100}),avg=pc.length?Math.round(pc.reduce(function(x,y){return x+y},0)/pc.length):0,need=done.filter(function(a){return hasEssay&&!a.graded}).length;return '<div class="chips"><div class="stat"><b>'+done.length+'</b><span>سلّموا</span></div><div class="stat"><b>'+need+'</b><span>محتاجين تصحيح</span></div><div class="stat"><b>'+avg+'%</b><span>متوسط الدرجات</span></div></div>'})()+'<div class="row"><button class="s" id="csv">تنزيل CSV</button></div>';
     if(!at.length)h+='<p class="muted">لسه مفيش حد سلّم.</p>';
     else{h+='<div class="tw"><table><tr><th>الاسم</th><th>ولي الأمر</th><th>اختياري</th><th>المقالي</th><th>النهائي</th><th></th></tr>';
-      at.forEach(function(a){h+='<tr><td>'+esc(a.student_name)+(a.late?' <span class="tag">متأخر</span>':'')+(a.left_page?'<div><span class="tag bad">سُلّم تلقائيًا: خرج من الصفحة</span></div>':'')+(Number(a.leave_count)>0?'<div><span class="tag">خرج '+a.leave_count+' مرة ('+Math.round(Number(a.leave_ms)/1000)+' ثانية)</span></div>':'')+(a.submitted_at?'':' <span class="tag">لسه بيحل</span>')+'</td><td dir="ltr" style="text-align:right">'+(a.parent_phone?esc(a.parent_phone):'-')+'</td><td>'+(a.submitted_at?a.auto_score+' / '+a.auto_total:'-')+'</td><td>'+(a.essay_total>0?(a.graded?'اتصحح':'محتاج تصحيح'):'-')+'</td><td>'+(a.final_score!=null?esc(a.final_score):'-')+'</td><td><button class="s" data-v="'+a.id+'">فتح</button> <button class="d" data-x="'+a.id+'">مسح</button></td></tr>'});
+      at.forEach(function(a){h+='<tr><td>'+esc(a.student_name)+(a.late?' <span class="tag">متأخر</span>':'')+(a.left_page?'<div><span class="tag bad">سُلّم تلقائيًا: خرج من الصفحة</span></div>':'')(Number(a.leave_count)>0?'<div><span class="tag">خرج '+a.leave_count+' مرة ('+Math.round(Number(a.leave_ms)/1000)+' ثانية)</span></div>':'')+(Number(a.focus_count)>0?'<div><span class="tag">فقد التركيز '+a.focus_count+' مرة ('+Math.round(Number(a.focus_ms)/1000)+' ثانية)</span></div>':'')+(a.submitted_at?'':' <span class="tag">لسه بيحل</span>')+'</td><td dir="ltr" style="text-align:right">'+(a.parent_phone?esc(a.parent_phone):'-')+'</td><td>'+(a.submitted_at?a.auto_score+' / '+a.auto_total:'-')+'</td><td>'+(a.essay_total>0?(a.graded?'اتصحح':'محتاج تصحيح'):'-')+'</td><td>'+(a.final_score!=null?esc(a.final_score):'-')+'</td><td><button class="s" data-v="'+a.id+'">فتح</button> <button class="d" data-x="'+a.id+'">مسح</button></td></tr>'});
       h+='</table></div>';}
       return h+'</div>'}
     var lastJ=JSON.stringify(at),myHash=location.hash;
@@ -677,8 +706,8 @@ function teacherResults(id){
       },function(){})
     },10000);
     var csvDl=function(){
-      var L=['الاسم,رقم هاتف ولي الأمر,الدرجة الاختيارية,من,درجة المقالي,النهائي,متأخر,مرات الخروج,ثواني الخروج'];
-      at.forEach(function(a){var eg=Object.keys(a.essay_grades||{}).reduce(function(s,k){return s+Number(a.essay_grades[k]||0)},0);L.push([a.student_name,a.parent_phone?"'"+a.parent_phone:'',a.auto_score,a.auto_total,a.graded?eg:'',a.final_score==null?'':a.final_score,a.late?'نعم':'',Number(a.leave_count)||0,Math.round(Number(a.leave_ms)/1000)].map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(','))});
+      var L=['الاسم,رقم هاتف ولي الأمر,الدرجة الاختيارية,من,درجة المقالي,النهائي,متأخر,مرات الخروج,ثواني الخروج,مرات فقدان التركيز,ثواني فقدان التركيز'];
+      at.forEach(function(a){var eg=Object.keys(a.essay_grades||{}).reduce(function(s,k){return s+Number(a.essay_grades[k]||0)},0);L.push([a.student_name,a.parent_phone?"'"+a.parent_phone:'',a.auto_score,a.auto_total,a.graded?eg:'',a.final_score==null?'':a.final_score,a.late?'نعم':'',Number(a.leave_count)||0,Math.round(Number(a.leave_ms)/1000),Number(a.focus_count)||0,Math.round(Number(a.focus_ms)/1000)].map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(','))});
       var b=new Blob(['\ufeff'+L.join('\n')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='results.csv';l.click();
     };
     app.onclick=function(ev){var b=ev.target,k;
@@ -695,7 +724,7 @@ function teacherResults(id){
       if(q.kind==='order'){var w=Array.isArray(v)?v.map(function(j){return q.options[j]}):[],kw=q.answer_key.words||[];return w.length===kw.length&&w.every(function(x,i){return x===kw[i]})?'ok':'bad'}
       return 'bad'}
     function view(a){
-      var d='<h2>'+esc(a.student_name)+'</h2>'+(a.parent_phone?'<div class="muted">رقم هاتف ولي الأمر: <span dir="ltr">'+esc(a.parent_phone)+'</span></div>':'')+(Number(a.leave_count)>0?'<div class="muted">خرج من الصفحة '+a.leave_count+' مرة، إجمالي '+Math.round(Number(a.leave_ms)/1000)+' ثانية</div>':'');
+      var d='<h2>'+esc(a.student_name)+'</h2>'+(a.parent_phone?'<div class="muted">رقم هاتف ولي الأمر: <span dir="ltr">'+esc(a.parent_phone)+'</span></div>':'')+(Number(a.leave_count)>0?'<div class="muted">خرج من الصفحة '+a.leave_count+' مرة، إجمالي '+Math.round(Number(a.leave_ms)/1000)+' ثانية</div>':'')+(Number(a.focus_count)>0?'<div class="muted">فقد التركيز '+a.focus_count+' مرة، إجمالي '+Math.round(Number(a.focus_ms)/1000)+' ثانية</div>':'');
       var ST=qs.map(function(q){return a.submitted_at?stat(q,(a.answers||{})[q.id]):'essay'}),cnt={ok:0,bad:0,part:0};ST.forEach(function(x){if(cnt[x]!=null)cnt[x]++});
       if(a.submitted_at)d+='<div class="sm"><span class="mk ok">✓ صح: '+cnt.ok+'</span><span class="mk bad">✗ غلط: '+cnt.bad+'</span>'+(cnt.part?'<span class="mk part">جزئي: '+cnt.part+'</span>':'')+'</div>';
       qs.forEach(function(q,i){
