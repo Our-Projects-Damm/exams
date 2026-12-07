@@ -310,7 +310,7 @@ function studentStart(code){
   },function(){localStorage.removeItem('att_'+code);studentStart(code)});
   html('<div class="card"><p class="muted">بنحمّل الامتحان...</p></div>');
   rpc('exam_info',{p_code:code}).then(function(i){
-    html('<div class="card">'+hero()+'<h1>'+esc(i.title)+'</h1><div class="chips"><span class="qt">'+ICON.list+i.question_count+' سؤال</span>'+(i.duration_minutes>0?'<span class="qt">'+ICON.clock+i.duration_minutes+' دقيقة</span>':'<span class="qt">'+ICON.clock+'من غير وقت</span>')+'</div>'+(i.duration_minutes>0?'<p class="muted">التوقيت بيبدأ أول ما تدوس "ابدأ".</p>':'')+'<div class="note err"><b>تنبيه:</b> الامتحان بيتقفل لو خرجت من صفحته (تطبيق تاني، رجوع، أو تحديث الصفحة)، وبيتسلم اللي كتبته. الإشعارات والمكالمات اللي أقل من ٣ ثواني مش بتأثر.</div>'+'<label>اسمك بالكامل</label><input type="text" id="nm" maxlength="80"><label>رقم هاتف ولي الأمر</label><input type="tel" id="pp" maxlength="20" inputmode="tel"><div id="er"></div><button class="p big" id="go">ابدأ الامتحان</button></div>');
+    html('<div class="card">'+hero()+'<h1>'+esc(i.title)+'</h1><div class="chips"><span class="qt">'+ICON.list+i.question_count+' سؤال</span>'+(i.duration_minutes>0?'<span class="qt">'+ICON.clock+i.duration_minutes+' دقيقة</span>':'<span class="qt">'+ICON.clock+'من غير وقت</span>')+'</div>'+(i.duration_minutes>0?'<p class="muted">التوقيت بيبدأ أول ما تدوس "ابدأ".</p>':'')+'<div class="note err"><b>تنبيه:</b> الامتحان بيتقفل لو خرجت من صفحته (تطبيق تاني، رجوع، تحديث، أو أي حاجة تاخد التركيز)، وبيتسلم اللي كتبته. المهلة ٣ ثواني بس، وبعدها مفيش رجوع.</div>'+'<label>اسمك بالكامل</label><input type="text" id="nm" maxlength="80"><label>رقم هاتف ولي الأمر</label><input type="tel" id="pp" maxlength="20" inputmode="tel"><div id="er"></div><button class="p big" id="go">ابدأ الامتحان</button></div>');
     $('go').onclick=function(){
       var ph=normPhone($('pp').value);
       if(!ph){$('er').innerHTML='<div class="note err">'+esc(MSG.bad_phone)+'</div>';return}
@@ -424,36 +424,35 @@ function studentExam(code,a){
   }
   $('sub').onclick=function(){submit(false)};
   // ===== قفل الامتحان: خروج حقيقي = إنهاء فوري، خفاء الصفحة = مهلة ١٠ ثواني =====
-  var lkKey=lockKey(a.token),ansKey=ansKeyOf(a.token),closed=false,hiddenAt=0,ht=null,HIDE_LIMIT=3000,fzAt=0;
-  function detach(){document.removeEventListener('visibilitychange',onVis);window.removeEventListener('pagehide',onHide);window.removeEventListener('beforeunload',onHide);window.removeEventListener('popstate',onPop);window.removeEventListener('hashchange',onPop);window.removeEventListener('blur',onBlurW);window.removeEventListener('focus',onFocusW);hideVeil();window._lockOff=null}
+  var lkKey=lockKey(a.token),ansKey=ansKeyOf(a.token),closed=false,hiddenAt=0,ht=null,HIDE_LIMIT=3000,fzAt=0,ht2=null;
+  function detach(){document.removeEventListener('visibilitychange',onVis);window.removeEventListener('pagehide',onHide);window.removeEventListener('beforeunload',onHide);window.removeEventListener('popstate',onPop);window.removeEventListener('hashchange',onPop);window.removeEventListener('blur',onBlurW);window.removeEventListener('focus',onFocusW);clearTimeout(ht2);hideVeil();window._lockOff=null}
   function showVeil(){
-    if(closed||document.hidden||$('veil'))return;
+    if(closed||$('veil'))return;
     var v=document.createElement('div');v.id='veil';v.className='veil';
-    v.innerHTML='<div class="veilcard"><div class="lockic"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><h2>رجّع التركيز على الامتحان</h2><p class="muted">الصفحة مش في المقدمة، والسؤال مخفي لحد ما ترجع.</p><button class="p" id="veilbtn">رجّع الامتحان</button></div>';
+    v.innerHTML='<div class="veilcard"><div class="lockic"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><p class="muted">الصفحة مش في المقدمة.</p></div>';
     document.body.appendChild(v);
-    var b=document.getElementById('veilbtn');if(b)b.onclick=hideVeil;
   }
   function hideVeil(){var v=$('veil');if(v&&v.parentNode)v.parentNode.removeChild(v)}
+  function tallyFocus(){var o=foStats(a.token);if(fzAt){o.n+=1;o.ms+=Math.max(0,Date.now()-fzAt);fzAt=0;foSave(a.token,o)}return o}
   function onBlurW(){
     if(closed||document.hidden)return;
-    if(!fzAt)fzAt=Date.now();
-    showVeil();
+    if(fzAt)return;
+    fzAt=Date.now();showVeil();
+    clearTimeout(ht2);ht2=setTimeout(function(){if(fzAt&&!document.hidden)closeAttempt()},HIDE_LIMIT);
   }
   function onFocusW(){
-    hideVeil();
-    if(!fzAt)return;
-    var d=Date.now()-fzAt;fzAt=0;
-    var o=foStats(a.token);o.n+=1;o.ms+=Math.max(0,d);foSave(a.token,o);
+    hideVeil();clearTimeout(ht2);
+    tallyFocus();
   }
   function tally(){var o=exStats(a.token);if(hiddenAt){o.c+=1;o.ms+=Math.max(0,Date.now()-hiddenAt);hiddenAt=0;exSave(a.token,o)}return o}
   function closeAttempt(){
     if(closed)return;closed=true;clearTimeout(ht);
-    hideVeil();var ans=collect(),ex=tally();
+    hideVeil();clearTimeout(ht2);var ans=collect(),ex=tally(),fo=tallyFocus();
     try{localStorage.setItem(lkKey,'1');localStorage.setItem(ansKey,JSON.stringify(ans))}catch(e){}
     clearInterval(window._tm);detach();
     var msg='تم إنهاء المحاولة لأنك خرجت من صفحة الامتحان.';
     var attempt=function(n){
-      tryClose(a.token,ans,ex,foStats(a.token),function(ok,res,dup){
+      tryClose(a.token,ans,ex,fo,function(ok,res,dup){
         if(ok){try{localStorage.removeItem(ansKey)}catch(e){}return finishClosed(a.token,res,a.title,dup)}
         lockCard(msg,'<div class="note err">مقدرناش نحفظ إجاباتك لسه. سيب الصفحة مفتوحة وهنحاول تاني لوحدنا.</div>',true,function(){attempt(n+1)});
         if(n<60)setTimeout(function(){attempt(n+1)},8000);
@@ -463,7 +462,7 @@ function studentExam(code,a){
     attempt(1);
   }
   function onVis(){
-    if(document.hidden){hiddenAt=Date.now();clearTimeout(ht);ht=setTimeout(function(){if(document.hidden)closeAttempt()},HIDE_LIMIT);return}
+    if(document.hidden){tallyFocus();hideVeil();clearTimeout(ht2);hiddenAt=Date.now();clearTimeout(ht);ht=setTimeout(function(){if(document.hidden)closeAttempt()},HIDE_LIMIT);return}
     if(!hiddenAt)return;
     var dur=Date.now()-hiddenAt;
     if(dur>=HIDE_LIMIT)closeAttempt();else tally();
