@@ -335,7 +335,7 @@ function hl(c){var re=/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?
 function isCode(t){return /[;{}=()]/.test(t)}
 function codeCard(c,head){return '<div class="cc">'+(head?'<div class="ch"><i></i><i></i><i></i><b>'+esc(head)+'</b></div>':'')+'<pre>'+hl(c)+'</pre></div>'}
 function qtxt(t){var i=t.indexOf('\n');if(i<0)return esc(t);var r=t.slice(i+1);return esc(t.slice(0,i))+(isCode(r)?codeCard(r,'code.js'):codeCard(r,'output'))}
-function otxt(o){return /[\n;{}()=]/.test(o)?codeCard(o,''):esc(o)}
+function otxt(o){var t=String(o==null?'':o);if(!/[\n;{}()=]/.test(t))return esc(t);if(/^[=+\-*\/%<>!&|^~?:.,]+$/.test(t.replace(/\s+/g,'')))return esc(t);return codeCard(t,'')}
 function studentExam(code,a){
   var qs=shufPerm(a.questions.length,'q'+a.token).map(function(i){return a.questions[i]}),draftKey='dr_'+a.token,dr={};try{dr=JSON.parse(localStorage.getItem(draftKey)||'{}')}catch(e){}
   var off=new Date(a.server_now).getTime()-Date.now();
