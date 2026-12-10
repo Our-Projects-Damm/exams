@@ -121,6 +121,11 @@ code{background:var(--sand);color:var(--teal);padding:2px 6px;border-radius:6px;
 @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(105vh) rotate(720deg)}}
 .msgbig{font-size:22px;font-weight:800;margin:6px 0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.rvw{margin-top:18px}
+.rvq .qp{font-size:16px}
+.rva{margin-top:8px;font-size:15px;white-space:pre-wrap;line-height:1.7}
+.rva .muted{font-size:13px}
+.rvpair{margin:2px 0}
 </style>
 </head>
 <body>
@@ -283,7 +288,7 @@ function tryClose(token,ans,ex,fo,cb){
   send(0);
 }
 function finishClosed(token,res,title,dup){
-  var go=function(r){studentDone(Object.assign({title:title,left_page:true},r||{},{submitted:true}))};
+  var go=function(r){rvTok=token;studentDone(Object.assign({title:title,left_page:true},r||{},{submitted:true}))};
   if(dup||!res||res.auto_score==null)return rpc('get_attempt',{p_token:token}).then(function(g){go(g)},function(){go(res)});
   go(res);
 }
@@ -301,10 +306,11 @@ function lockedResume(a){
   lockCard(msg,'',true,function(){attempt(1)});
   attempt(1);
 }
+var rvTok=null; // توكن المحاولة الحالية، بيستخدمه زرار مراجعة الأسئلة الغلط بعد التسليم
 function studentStart(code){
   var tok=localStorage.getItem('att_'+code);
   if(tok)return rpc('get_attempt',{p_token:tok}).then(function(a){
-    if(a.submitted)return studentDone(a);
+    if(a.submitted){rvTok=tok;return studentDone(a)}
     if(localStorage.getItem(lockKey(tok)))return lockedResume(a);
     studentExam(code,a);
   },function(){localStorage.removeItem('att_'+code);studentStart(code)});
@@ -419,7 +425,7 @@ function studentExam(code,a){
     busy=true;$('sub').disabled=true;
     var ex=exStats(a.token);
     submitAttempt(a.token,collect(),false,ex,foStats(a.token)).then(function(r){
-      closed=true;localStorage.removeItem(draftKey);clearInterval(window._tm);if(window._lockOff)window._lockOff();studentDone(Object.assign({title:a.title},r,{submitted:true}));
+      closed=true;localStorage.removeItem(draftKey);clearInterval(window._tm);if(window._lockOff)window._lockOff();rvTok=a.token;studentDone(Object.assign({title:a.title},r,{submitted:true}));
     },function(e){busy=false;$('sub').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+(auto?' - جرّب دوس تسليم تاني.':'')+'</div>'});
   }
   $('sub').onclick=function(){submit(false)};
@@ -502,14 +508,70 @@ function studentDone(r){
     if(has)h+='<div class="note ok">درجة الأسئلة الاختيارية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
     if(r.has_essay)h+='<p class="muted">الأسئلة المقالية هتتصحح من المدرّس.</p>';
     h+='<p class="muted">مش هينفع ترجع تكمل أو تحل تاني. لو ده حصل بالغلط كلم مدرّسك.</p>';
-    return html(h+'</div>');
+    if(has)h+=rvBlock();
+    html(h+'</div>');
+    if(has)rvBind();
+    return;
   }
   h+='<div class="msgbig">'+m+'</div><h1>تم تسليم الإجابات</h1>';
   if(has)h+='<div class="note ok">درجة الأسئلة الاختيارية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
   if(r.has_essay)h+='<p class="muted">الأسئلة المقالية هتتصحح من المدرّس.</p>';
   if(r.late)h+='<p class="muted">اتسلّمت بعد انتهاء الوقت.</p>';
+  if(has)h+=rvBlock();
   html(h+'</div>');
+  if(has)rvBind();
   if(has){var n=0,t=setInterval(function(){n=Math.min(pct,n+Math.max(1,Math.round(pct/30)));var e=$('pcn');if(e)e.textContent=n+'%';if(n>=pct)clearInterval(t)},45);if(pct>=60)confetti()}
+}
+
+// ---------- مراجعة الأسئلة الغلط بعد التسليم ----------
+// الزرار مش بيظهر غير بعد ما المحاولة تتسلم، والإجابة الصح مش موجودة في الصفحة خالص:
+// السيرفر هو اللي بيقول أي الأسئلة غلط، ولو حبّينا نعرض الإجابة الصح بيتغير سطر واحد في review-answers.sql.
+function rvBlock(){return '<div class="rvw" id="rvw"><button class="p big" id="rvb">اعرض الأسئلة اللي غلطت فيها</button></div>'}
+function rvBind(){var b=$('rvb');if(b)b.onclick=function(){rvOpen()}}
+function rvOpen(){
+  var b=$('rvb'),box=$('rvw');
+  if(!b||!box||!rvTok)return;
+  if(b.getAttribute('data-busy')==='1')return;
+  b.setAttribute('data-busy','1');var old=b.textContent;b.textContent='بنحمّل الأسئلة...';
+  rpc('review_attempt',{p_token:rvTok}).then(function(r){box.innerHTML=rvHtml(r)},function(e){
+    var m=(e&&e.message)||String(e);
+    b.removeAttribute('data-busy');b.textContent=old;
+    box.innerHTML='<div class="note err">'+(/review_off/.test(m)?'المراجعة مش متاحة في الامتحان ده.':(/Could not find the function|PGRST202|schema cache/i.test(m)?'الزرار ده محتاج تحديث بسيط في قاعدة البيانات. اطلب من المدرس يشغّل ملف review-answers.sql مرة واحدة.':esc(msg(e))))+'</div>';
+  });
+}
+function rvMine(q){
+  var o=q.options;
+  if(q.kind==='mcq')return q.mine==null?'':otxt(String(o[Number(q.mine)]));
+  if(q.kind==='fill')return q.mine==null?'':esc(q.mine);
+  if(q.kind==='order')return (q.mine&&q.mine.length)?esc(q.mine.map(function(j){return o[Number(j)]}).join(' ')):'';
+  if(q.kind==='match'){var L=(o&&o.left)||[],R=(o&&o.right)||[],s='';if(!q.mine||!q.mine.length)return '';
+    q.mine.forEach(function(j,k){if(j==null)return;s+='<div class="rvpair">'+esc(L[k])+' ← '+esc(R[Number(j)])+'</div>'});return s}
+  return q.mine==null?'':esc(q.mine);
+}
+function rvCorr(q){
+  if(q.correct==null)return '';
+  var o=q.options;
+  if(q.kind==='mcq')return otxt(String(o[Number(q.correct)]));
+  if(q.kind==='fill')return esc(Array.isArray(q.correct)?q.correct.join(' / '):q.correct);
+  if(q.kind==='order')return esc((q.correct||[]).join(' '));
+  if(q.kind==='match'){var L=(o&&o.left)||[],R=(o&&o.right)||[],s='';
+    (q.correct||[]).forEach(function(j,k){s+='<div class="rvpair">'+esc(L[k])+' ← '+esc(R[Number(j)])+'</div>'});return s}
+  return esc(q.correct);
+}
+function rvHtml(r){
+  var w=(r&&r.wrong)||[],h='<div class="card" id="rvcard"><div class="row"><h2 style="flex:1">الأسئلة اللي غلطت فيها</h2><span class="qt">'+w.length+' سؤال</span></div>';
+  if(!w.length){
+    h+='<div class="note ok">مفيش ولا سؤال غلط. كل إجاباتك صح.</div>';
+    if(Number(r&&r.essay_count)>0)h+='<p class="muted">وفي '+Number(r.essay_count)+' سؤال مقالي بيتصححوا من المدرس.</p>';
+    return h+'</div>';
+  }
+  h+='<p class="muted">دي الأسئلة اللي إجابتك فيها مش صح، وإجابتك اللي كتبتها جنب كل سؤال.</p>';
+  w.forEach(function(q,i){
+    var pq=qparse(q.prompt||''),mine=rvMine(q),corr=rvCorr(q),kt=KIND_TXT[q.kind]||KIND_TXT.essay;
+    h+='<div class="qcard rvq"><div class="qh"><span class="qn">'+(i+1)+'</span><span class="qt">'+ICON[kt[0]]+kt[1]+'</span><span class="pts">'+esc(q.points)+' درجة</span><span class="mk bad">✗ غلط</span></div><div class="qp">'+qtxt(pq.text)+'</div>'+(pq.img?imgTag(pq.img):'')+'<div class="rva"><span class="muted">إجابتك:</span> '+(mine||'<span class="muted">(من غير إجابة)</span>')+'</div>'+(corr?'<div class="rva"><span class="muted">الإجابة الصح:</span> '+corr+'</div>':'')+'</div>';
+  });
+  if(Number(r&&r.essay_count)>0)h+='<p class="muted">وفي '+Number(r.essay_count)+' سؤال مقالي بيتصححوا من المدرس.</p>';
+  return h+'</div>';
 }
 
 // ---------- المعلمة ----------
