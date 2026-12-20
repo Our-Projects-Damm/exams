@@ -347,9 +347,9 @@ function shufPerm(n,key){var h=2166136261;for(var i=0;i<key.length;i++){h^=key.c
 function hl(c){var re=/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(let|const|var|function|return|if|else|for|while|true|false|null|undefined|new|switch|case|break|continue)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$.]*)(?=\()|(===?|!==?|<=|>=|<|>)|(=|\+|-|\*|\/)/g,o='',l=0,m;
   while((m=re.exec(c))){o+=esc(c.slice(l,m.index));var t=m[1]?'c':m[2]?'s':m[3]?'k':m[4]?'n':m[5]?'f':m[6]?'o':'a';o+='<span class="x'+t+'">'+esc(m[0])+'</span>';l=m.index+m[0].length}
   return o+esc(c.slice(l))}
-function isCode(t){return /[;{}=()]/.test(t)}
+function qlang(c){return /(^|\n)\s*(def |import |from |print\(|for |while |if |elif |else:|len\(|append\(|isdigit\(|input\()/.test(c)&&!/[;{}]/.test(c)?'Python':'code.js'} function isCode(t){return /[;{}=()]/.test(t)}
 function codeCard(c,head){return '<div class="cc">'+(head?'<div class="ch"><i></i><i></i><i></i><b>'+esc(head)+'</b></div>':'')+'<pre>'+hl(c)+'</pre></div>'}
-function qtxt(t){var i=t.indexOf('\n');if(i<0)return bidi(t);var r=t.slice(i+1);return bidi(t.slice(0,i))+(isCode(r)?codeCard(r,'code.js'):codeCard(r,'output'))}
+function qtxt(t){var i=t.indexOf('\n');if(i<0)return bidi(t);var r=t.slice(i+1);return bidi(t.slice(0,i))+(isCode(r)?codeCard(r,qlang(r)):codeCard(r,'output'))}
 var BIDI_CH="A-Za-z0-9_()\\[\\]{},.;:!?<>=+\\-*\\/%&|^~'\"";
 var BIDI_RE=new RegExp('(?=['+BIDI_CH+' \\t]*[A-Za-z])['+BIDI_CH+'](?:[ '+BIDI_CH+'\\t]*['+BIDI_CH+'])?','g');
 function bidi(s){return String(s==null?'':s).split(new RegExp('('+BIDI_RE.source+')')).map(function(x,i){return i%2?'<bdi dir="ltr">'+esc(x)+'</bdi>':esc(x)}).join('')}
