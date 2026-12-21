@@ -268,6 +268,9 @@ function home(){
 }
 
 // ---------- الطالب ----------
+function ansClean(t){return String(t==null?'':t).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD\u0640]/g,'').replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g,' ').replace(/\s+/g,' ').trim()}
+// الإجابات المقبولة: لو اتحفظت ملزوقة في سطر واحد وبينها « / » بنفصلها
+function splitAcc(list){var out=[];(list||[]).forEach(function(x){String(x).split(/\s+\/\s*|\s*\/\s+/).forEach(function(p){p=ansClean(p);if(p)out.push(p)})});return out}
 function normPhone(v){var d=String(v||'').replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-1632}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-1776}).replace(/[\s\-().]/g,'');
   if(d.indexOf('+20')===0)d='0'+d.slice(3);else if(d.indexOf('0020')===0)d='0'+d.slice(4);else if(/^20\d{10}$/.test(d))d='0'+d.slice(2);
   return /^01[0125]\d{8}$/.test(d)?d:''}
@@ -385,7 +388,7 @@ function studentExam(code,a){
       if(q.kind==='mcq'){var c=document.querySelector('input[name=q'+i+']:checked');if(c)o[q.id]=Number(c.value)}
       else if(q.kind==='match'){if(A[q.id].some(function(x){return x!==null}))o[q.id]=A[q.id]}
       else if(q.kind==='order'){if(A[q.id].length)o[q.id]=A[q.id]}
-      else{var el=document.querySelector('[data-q="'+q.id+'"]');if(el&&el.value.trim())o[q.id]=el.value}
+      else{var el=document.querySelector('[data-q="'+q.id+'"]');if(el&&el.value.trim())o[q.id]=q.kind==='fill'?ansClean(el.value):el.value}
     });return o;
   }
   function upd(){var o=collect(),n=Object.keys(o).length;$('pb').style.width=Math.round(n/Math.max(1,qs.length)*100)+'%';$('pc').textContent='أجبت على '+n+' من '+qs.length}
@@ -706,7 +709,7 @@ function teacherNew(gid){
         if(q.correct===null)return bad('سؤال '+n+': الإجابة الصح لازم تبقى رقم من ١ لـ ٤.');
       }
       if(k==='tf'){var a2=x.answer;if(a2===true||a2==='صح'||a2==='true')q.correct=0;else if(a2===false||a2==='غلط'||a2==='false')q.correct=1;else return bad('سؤال '+n+': الإجابة لازم true أو false.')}
-      if(k==='fill'){var ac=Array.isArray(x.answers)?x.answers:(x.answer!=null?[x.answer]:[]);ac=ac.map(function(z){return String(z).trim()}).filter(Boolean);if(!ac.length)return bad('سؤال '+n+': مفيش إجابات مقبولة.');q.accepted=ac.join('\n')}
+      if(k==='fill'){var ac=Array.isArray(x.answers)?x.answers:(x.answer!=null?[x.answer]:[]);ac=splitAcc(ac.map(function(z){return String(z)}));if(!ac.length)return bad('سؤال '+n+': مفيش إجابات مقبولة.');q.accepted=ac.join('\n')}
       if(k==='match'){if(!Array.isArray(x.pairs)||x.pairs.length<2||x.pairs.length>10||x.pairs.some(function(p){return !Array.isArray(p)||p.length!==2||!String(p[0]).trim()||!String(p[1]).trim()}))return bad('سؤال '+n+': التوصيل محتاج من ٢ لـ ١٠ أزواج، كل زوج [كلمة, معنى].');q.pairs=x.pairs.map(function(p){return String(p[0]).trim()+' = '+String(p[1]).trim()}).join('\n')}
       if(k==='order'){if(!x.sentence||String(x.sentence).trim().split(/\s+/).length<3)return bad('سؤال '+n+': الجملة لازم ٣ كلمات على الأقل.');q.sentence=String(x.sentence).trim()}
       out.push(q);
@@ -732,7 +735,7 @@ function teacherNew(gid){
       var r={position:n,kind:q.kind,prompt:q.prompt.trim()+(im?'\n[[img:'+im+']]':''),points:pts};
       if(q.kind==='mcq'){var o=q.options.map(function(x){return x.trim()});if(o.some(function(x){return !x}))return bad('سؤال '+n+': املا الأربع اختيارات.');if(q.correct===null)return bad('سؤال '+n+': حدد الإجابة الصح.');r.options=o;r.answer_key={correct:q.correct}}
       if(q.kind==='tf'){if(q.correct===null)return bad('سؤال '+n+': حدد الإجابة الصح (صح ولا غلط).');r.kind='mcq';r.options=['صح','غلط'];r.answer_key={correct:q.correct}}
-      if(q.kind==='fill'){var a=q.accepted.split('\n').map(function(x){return x.trim()}).filter(Boolean);if(!a.length)return bad('سؤال '+n+': اكتب إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
+      if(q.kind==='fill'){var a=splitAcc(q.accepted.split('\n'));if(!a.length)return bad('سؤال '+n+': اكتب إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
       if(q.kind==='match'){
         var L=[],R=[],ls=q.pairs.split('\n').map(function(x){return x.trim()}).filter(Boolean);
         for(var k=0;k<ls.length;k++){var ix=ls[k].indexOf('=');if(ix<1||!ls[k].slice(ix+1).trim())return bad('سؤال '+n+': كل سطر لازم يبقى بالشكل "الكلمة = معناها".');L.push(ls[k].slice(0,ix).trim());R.push(ls[k].slice(ix+1).trim())}
@@ -759,6 +762,7 @@ function teacherNew(gid){
 // الهدف: الطالب يكتب الإجابة صح بصيغة تانية (همزات، تاء مربوطة، «ال»، تشكيل، مسافات، ترقيم) وتتحسب صح.
 function rgNorm(t){
   return String(t==null?'':t)
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g,'')
     .replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-1632})
     .replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-1776})
     .replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627')
@@ -789,13 +793,16 @@ function rgCredit(q,st,v){
   return 0;
 }
 function rgScore(qs,st,ans){var s=0;qs.forEach(function(q){if(q.kind==='essay')return;s+=rgCredit(q,st[q.id],(ans||{})[q.id])*(Number(q.points)||0)});return Math.round(s*100)/100}
+// الفرق اللي بيتغير في الدرجة بسبب العلامات اللي المعلمة حطتها بإيدها بس
+// (مش إعادة حساب الدرجة كلها، عشان ما يتضافش درجة زيادة على اللي السيرفر حسبه)
+function rgDelta(qs,st,base,ans){var s=0;qs.forEach(function(q){if(q.kind==='essay')return;var x=st[q.id],b=base[q.id];if(x===b)return;var v=(ans||{})[q.id];s+=(rgCredit(q,x,v)-rgCredit(q,b,v))*(Number(q.points)||0)});return Math.round(s*100)/100}
 
 function teacherResults(id){
   if(!session)return loginView();
   html('<div class="card"><p class="muted">بنحمّل...</p></div>');
   var qEx=db('exams?id=eq.'+id+'&select=id,title,code,published,show_score,grade_id','GET').catch(function(){return db('exams?id=eq.'+id,'GET')});
   var qQs=db('questions?exam_id=eq.'+id+'&order=position','GET');
-  var qAt=db('attempts?exam_id=eq.'+id+'&order=started_at.desc','GET').catch(function(){return db('attempts?exam_id=eq.'+id+'&select=id,student_name,started_at,submitted_at,auto_score,auto_total,essay_total,essay_grades,final_score,graded,late,answers,parent_phone&order=started_at.desc','GET')});
+  var qAt=db('attempts?exam_id=eq.'+id+'&order=started_at.desc','GET').catch(function(){return db('attempts?exam_id=eq.'+id+'&select=id,token,student_name,started_at,submitted_at,auto_score,auto_total,essay_total,essay_grades,final_score,graded,late,answers,parent_phone&order=started_at.desc','GET')});
   Promise.all([qEx,qQs,qAt]).then(function(res){
     var ex=res[0][0],qs=res[1],at=res[2];
     if(!ex)return html('<div class="card"><div class="note err">الامتحان مش موجود.</div></div>');
@@ -882,21 +889,22 @@ function teacherResults(id){
     }
     function rgOpen(a){
       if(!a||!a.submitted_at)return;
-      var ans=a.answers||{},st={},old=Number(a.auto_score)||0;
+      var ans=a.answers||{},st={},base={},old=Number(a.auto_score)||0;
+      var fin=a.final_score==null?null:Number(a.final_score);
       var colMissing=false,loadErr='',saving=false;
-      qs.forEach(function(q){st[q.id]=rgStatus(q,ans[q.id])});
+      qs.forEach(function(q){st[q.id]=rgStatus(q,ans[q.id]);base[q.id]=st[q.id]});
       var ov=document.createElement('div');ov.className='rgov';ov.id='rgov';document.body.appendChild(ov);
       ov.innerHTML='<div class="rgbox"><p class="muted">بنحمّل التصحيح المحفوظ...</p></div>';
       function close(){if(ov.parentNode)ov.parentNode.removeChild(ov)}
-      function marksNow(){var m={};qs.forEach(function(q){if(q.kind==='essay')return;if(st[q.id]!==rgStatus(q,ans[q.id]))m[q.id]=st[q.id]});return m}
+      function marksNow(){var m={};qs.forEach(function(q){if(q.kind==='essay')return;if(st[q.id]!==base[q.id])m[q.id]=st[q.id]});return m}
       function mirror(){var all=rgLocalGet();all[a.id]=marksNow();rgLocalSet(all)}
-      function applyMarks(m){if(!m)return;qs.forEach(function(q){if(q.kind==='essay')return;var x=m[q.id];if(x==='ok'||x==='bad'||x==='part')st[q.id]=x})}
+      function applyMarks(m,bake){if(!m)return;qs.forEach(function(q){if(q.kind==='essay')return;var x=m[q.id];if(x==='ok'||x==='bad'||x==='part'){st[q.id]=x;if(bake)base[q.id]=x}})}
       function warn(){var el=$('rgwarn');if(!el)return;
         if(colMissing)el.innerHTML='<div class="note err"><b>محتاج خطوة في Supabase الأول:</b> '+esc(RG_SQL_MSG)+'</div>';
         else if(loadErr)el.innerHTML='<div class="note err">'+esc(loadErr)+'</div>';
         else el.innerHTML='';}
       function sum(){
-        var nu=rgScore(qs,st,ans),c={ok:0,bad:0,part:0,essay:0},d=Math.round((nu-old)*100)/100;
+        var d=rgDelta(qs,st,base,ans),nu=Math.round((old+d)*100)/100,c={ok:0,bad:0,part:0,essay:0};
         qs.forEach(function(q){var x=st[q.id];if(x==='essay')c.essay++;else if(c[x]!=null)c[x]++});
         var el=$('rgsum');if(!el)return;
         el.innerHTML='<div class="sm"><span class="mk ok">✓ صح: '+c.ok+'</span><span class="mk bad">✗ غلط: '+c.bad+'</span>'+(c.part?'<span class="mk part">جزئي: '+c.part+'</span>':'')+(c.essay?'<span class="mk">مقالي: '+c.essay+'</span>':'')+'</div>'
@@ -923,13 +931,15 @@ function teacherResults(id){
       }
       function save(){
         if(saving)return;
-        var nu=rgScore(qs,st,ans),d=Math.round((nu-old)*100)/100,m=marksNow();
+        var m=marksNow(),d=rgDelta(qs,st,base,ans),nu=Math.round((old+d)*100)/100;
         var patch={auto_score:nu,regrade_marks:m};
-        if(a.final_score!=null)patch.final_score=Math.round((Number(a.final_score)+d)*100)/100;
+        if(fin!=null)patch.final_score=Math.round((fin+d)*100)/100;
         saving=true;var b=$('rgsv');if(b)b.disabled=true;var mo=$('rgmsg');if(mo)mo.textContent='بنحفظ...';
         db('attempts?id=eq.'+a.id,'PATCH',patch,'return=representation').then(function(rows){
           if(!rows||!rows.length){saving=false;if(b)b.disabled=false;var m2=$('rgmsg');if(m2)m2.innerHTML='<span class="bad">الحفظ ما اتمش: مفيش صلاحية تعديل على المحاولة دي. سجّل خروج وادخل تاني وجرب.</span>';return}
           var all=rgLocalGet();all[a.id]=m;rgLocalSet(all);
+          Object.keys(m).forEach(function(k){base[k]=m[k]});
+          old=nu;if(fin!=null)fin=patch.final_score;
           close();teacherResults(id);
         },fail);
       }
@@ -940,16 +950,29 @@ function teacherResults(id){
         if(t.getAttribute&&(s=t.getAttribute('data-rgt'))){st[s]=t.getAttribute('data-rgs');mirror();draw()}
       };
       document.addEventListener('keydown',function ek(e){if(e.key==='Escape'){if(!$('rgov'))return;e.preventDefault();document.removeEventListener('keydown',ek,true);close()}},true);
-      db('attempts?id=eq.'+a.id+'&select=id,regrade_marks','GET').then(function(rows){
-        var row=rows&&rows[0];
-        if(!row){loadErr='المحاولة دي مش موجودة في قاعدة البيانات. اقفل الصفحة وحدّثها وجرب تاني.';return draw()}
-        var m=rgObj(row.regrade_marks);
-        if(m)applyMarks(m);
-        else if(row.regrade_marks==null){var loc=rgObj(rgLocalGet()[a.id]);if(loc&&Object.keys(loc).length)applyMarks(loc)}
-        draw();
-      },function(e){
-        if(rgColErr(e)){colMissing=true;var loc=rgObj(rgLocalGet()[a.id]);if(loc&&Object.keys(loc).length)applyMarks(loc)}
-        else loadErr=msg(e);
+      // بنجيب حكم السيرفر على كل سؤال (نفس الحكم اللي الدرجة المحفوظة اتحسبت بيه)،
+      // ولو الدالة مش متاحة بنرجع لمقارنة الصفحة.
+      var srvWrong=null;
+      var pSrv=rpc('review_attempt',{p_token:a.token}).then(function(r){
+        var w={};((r&&r.wrong)||[]).forEach(function(x){if(x&&x.id)w[x.id]=1});srvWrong=w;return true;
+      },function(){return false});
+      var pRow=db('attempts?id=eq.'+a.id+'&select=id,auto_score,final_score,regrade_marks','GET').then(function(rows){return {ok:true,row:rows&&rows[0]}},function(e){return {ok:false,e:e}});
+      Promise.all([pSrv,pRow]).then(function(res){
+        var srvOk=res[0],mr=res[1],saved=null,bake=true;
+        if(!mr.ok){if(rgColErr(mr.e))colMissing=true;else loadErr=msg(mr.e)}
+        else if(!mr.row){loadErr='المحاولة دي مش موجودة في قاعدة البيانات. اقفل الصفحة وحدّثها وجرب تاني.'}
+        else{
+          if(mr.row.auto_score!=null)old=Number(mr.row.auto_score)||0;
+          fin=mr.row.final_score==null?null:Number(mr.row.final_score);
+          saved=rgObj(mr.row.regrade_marks);
+          if(!saved&&mr.row.regrade_marks==null){saved=rgObj(rgLocalGet()[a.id]);bake=false}
+        }
+        qs.forEach(function(q){
+          if(q.kind==='essay'){st[q.id]='essay';base[q.id]='essay';return}
+          var x=srvOk?(srvWrong&&srvWrong[q.id]?'bad':'ok'):rgStatus(q,ans[q.id]);
+          st[q.id]=x;base[q.id]=x;
+        });
+        if(saved)applyMarks(saved,bake);
         draw();
       });
     }
