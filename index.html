@@ -141,6 +141,10 @@ code{background:var(--sand);color:var(--teal);padding:2px 6px;border-radius:6px;
 .tg.on-bad{background:rgba(251,113,133,.2);color:#fb7185;border-color:rgba(251,113,133,.55)}
 .tg.on-part{background:rgba(251,191,36,.2);color:#fbbf24;border-color:rgba(251,191,36,.55)}
 .rgbar{position:sticky;bottom:0;background:#0f1830;border-top:1px solid var(--line);padding:10px 0 2px;margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.editbar{position:sticky;bottom:0;z-index:6;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:rgba(6,10,22,.96);border-top:1px solid rgba(34,211,238,.28);border-radius:14px 14px 0 0;padding:10px 8px;margin-top:16px;box-shadow:0 -12px 26px rgba(6,10,22,.75)}
+.editbar .muted{font-size:13px}
+.box .row b{line-height:1.5}
 </style>
 </head>
 <body>
@@ -260,6 +264,7 @@ function route(){
   if(h==='/t')return teacherGrades();
   if(m=h.match(/^\/t\/g\/([0-9a-f-]{36}|none)$/))return teacherHome(m[1]);
   if(m=h.match(/^\/t\/new(?:\/([0-9a-f-]{36}|none))?$/))return teacherNew(m[1]||'none');
+  if(m=h.match(/^\/t\/edit\/([0-9a-f-]{36})$/))return teacherEdit(m[1]);
   if(m=h.match(/^\/t\/x\/([0-9a-f-]{36})$/))return teacherResults(m[1]);
   home();
 }
@@ -630,10 +635,11 @@ function teacherHome(gid){
       var link=location.href.split('#')[0]+'#/e/'+e.code;
       h+='<div class="box"><b>'+esc(e.title)+'</b> <span class="tag">'+(e.published?'منشور':'مسودة')+'</span> <span class="tag">'+(e.duration_minutes>0?e.duration_minutes+' دقيقة':'من غير وقت')+'</span>'
        +'<div class="muted">لينك الطلبة: <code>'+esc(link)+'</code></div>'
-       +'<button class="s" data-r="'+e.id+'">النتايج</button><button class="s" data-p="'+e.id+'" data-v="'+e.published+'">'+(e.published?'إيقاف النشر':'نشر')+'</button><button class="d" data-d="'+e.id+'">مسح</button></div>';
+       +'<button class="s" data-e="'+e.id+'">تعديل</button>'+'<button class="s" data-r="'+e.id+'">النتايج</button><button class="s" data-p="'+e.id+'" data-v="'+e.published+'">'+(e.published?'إيقاف النشر':'نشر')+'</button><button class="d" data-d="'+e.id+'">مسح</button></div>';
     });
     $('ls').innerHTML=h;
     $('ls').onclick=function(ev){var b=ev.target,id;
+      if(id=b.getAttribute('data-e'))go('/t/edit/'+id);
       if(id=b.getAttribute('data-r'))go('/t/x/'+id);
       else if(id=b.getAttribute('data-p'))db('exams?id=eq.'+id,'PATCH',{published:b.getAttribute('data-v')!=='true'}).then(function(){teacherHome(gid)});
       else if(id=b.getAttribute('data-d')){var xid=id;dlg('مسح الامتحان ونتايجه نهائيًا؟',{ok:'مسح',no:'إلغاء',danger:1}).then(function(y){if(y)db('exams?id=eq.'+xid,'DELETE').then(function(){teacherHome(gid)})})}};
@@ -656,30 +662,7 @@ function teacherNew(gid){
   NQ=[];
   html('<div class="card"><h1>امتحان جديد</h1><div class="muted" id="gname"></div><label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200"><label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" value="30" min="0" max="600"><label class="opt" style="margin-top:12px"><input type="checkbox" id="ss" checked> الطالب يشوف درجة الأسئلة الاختيارية بعد التسليم</label><label class="opt" style="margin-top:8px"><input type="checkbox" id="lk" checked> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label><div id="qs"></div><div class="row"><button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button><button class="p" data-imp="1">استيراد امتحان جاهز</button></div><div id="imp" style="display:none" class="box"><label>الصق هنا الامتحان الجاهز (JSON)</label><textarea id="impt" style="direction:ltr;min-height:160px"></textarea><div id="imper"></div><button class="p" id="impgo">تحميل الأسئلة</button></div><div id="er"></div><button class="p" id="sv">حفظ الامتحان</button><button class="s" onclick="go(\'/t/g/'+gid+'\')">رجوع</button></div>');
   if(gid!=='none')db('grades?id=eq.'+gid+'&select=name','GET').then(function(g){var e=$('gname');if(e&&g[0])e.textContent='السنة الدراسية: '+g[0].name},function(){});
-  var box=$('qs'),NAMES={mcq:'اختيار من متعدد',tf:'صح وغلط',match:'توصيل',order:'ترتيب كلمات',fill:'أكمل',essay:'مقالي'};
-  function sync(){NQ.forEach(function(q,i){
-    var g=function(k){var el=document.querySelector('[data-f="'+k+i+'"]');return el?el.value:''};
-    q.prompt=g('p');q.points=g('pt');q.image=g('im');
-    if(q.kind==='mcq'){q.options=[0,1,2,3].map(function(k){return g('o'+k)})}
-    if(q.kind==='mcq'||q.kind==='tf'){var c=document.querySelector('input[name=cr'+i+']:checked');q.correct=c?Number(c.value):null}
-    if(q.kind==='fill')q.accepted=g('a');
-    if(q.kind==='match')q.pairs=g('m');
-    if(q.kind==='order')q.sentence=g('s');
-  })}
-  function draw(){
-    var h='';NQ.forEach(function(q,i){
-      h+='<div class="box"><div class="row"><b style="flex:1">سؤال '+(i+1)+' - '+NAMES[q.kind]+'</b><button class="d" data-rm="'+i+'">حذف</button></div>'
-       +'<label>'+(q.kind==='match'?'نص السؤال (مثلا: وصّل كل مصطلح بمعناه)':q.kind==='order'?'نص السؤال (مثلا: رتّب الكلمات لتكوين جملة صحيحة)':'نص السؤال'+(q.kind==='fill'?' (اكتب ____ مكان الفراغ)':''))+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
-      h+=imgBlock(q,i);
-      if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><textarea data-f="o'+k+i+'" rows="'+Math.min(8,Math.max(1,String(q.options[k]).split('\n').length))+'" placeholder="اختيار '+(k+1)+'" style="flex:1;font-family:ui-monospace,Consolas,monospace">'+esc(q.options[k])+'</textarea></div>';h+='<div class="muted">حدد الدايرة جنب الإجابة الصح.</div>'}
-      if(q.kind==='tf')h+='<label>الإجابة الصح</label><div class="row"><label class="opt"><input type="radio" name="cr'+i+'" value="0" '+(q.correct===0?'checked':'')+' style="width:auto"> صح</label><label class="opt"><input type="radio" name="cr'+i+'" value="1" '+(q.correct===1?'checked':'')+' style="width:auto"> غلط</label></div>';
-      if(q.kind==='fill')h+='<label>الإجابات المقبولة (واحدة في كل سطر)</label><textarea data-f="a'+i+'" style="min-height:60px">'+esc(q.accepted)+'</textarea>';
-      if(q.kind==='match')h+='<label>الأزواج: كل سطر "الكلمة = معناها" (من ٢ لـ ١٠ أسطر). الطالب هيشوف المعاني متلخبطة.</label><textarea data-f="m'+i+'" style="min-height:110px" placeholder="CPU = وحدة المعالجة المركزية&#10;RAM = الذاكرة العشوائية">'+esc(q.pairs)+'</textarea>';
-      if(q.kind==='order')h+='<label>الجملة الصح (الطالب هيشوف الكلمات متلخبطة ويرتبها)</label><textarea data-f="s'+i+'" style="min-height:60px">'+esc(q.sentence)+'</textarea>';
-      h+='<label>الدرجة'+(q.kind==='match'?' (بتتوزع على الأزواج)':'')+'</label><input type="number" data-f="pt'+i+'" value="'+esc(q.points)+'" min="0" step="0.5" style="max-width:120px"></div>';
-    });
-    box.innerHTML=h;
-  }
+  var box=$('qs');var ED=qEd(box,NQ);var sync=ED.sync,draw=ED.draw;
   app.onclick=function(ev){var b=ev.target,k;
     if(k=b.getAttribute&&b.getAttribute('data-add')){sync();NQ.push({kind:k,image:'',prompt:'',points:'1',options:['','','',''],correct:null,accepted:'',pairs:'',sentence:''});draw()}
     else if(b.hasAttribute&&b.hasAttribute('data-imp')){$('imp').style.display='block';$('impt').focus()}
@@ -717,7 +700,7 @@ function teacherNew(gid){
     sync();
     if(d.title&&!$('ti').value.trim())$('ti').value=String(d.title).slice(0,200);
     if(d.duration!=null&&Number(d.duration)>=0)$('du').value=Number(d.duration);
-    NQ=NQ.concat(out);draw();$('impt').value='';$('imp').style.display='none';
+    out.forEach(function(x){NQ.push(x)});draw();$('impt').value='';$('imp').style.display='none';
     $('er').innerHTML='<div class="note ok">اتحمّل '+out.length+' سؤال. راجعهم ودوس "حفظ الامتحان".</div>';
   };
   $('sv').onclick=function(){
@@ -727,36 +710,240 @@ function teacherNew(gid){
     if(!title)return bad('اكتب عنوان الامتحان.');
     if(!NQ.length)return bad('ضيف سؤال واحد على الأقل.');
     var rows=[];
-    for(var i=0;i<NQ.length;i++){var q=NQ[i],n=i+1,pts=Number(q.points);
-      if(!q.prompt.trim())return bad('سؤال '+n+': اكتب نص السؤال.');
-      if(!(pts>=0))return bad('سؤال '+n+': الدرجة غلط.');
-      var im=(q.image||'').trim();
-      if(im&&!/^https:\/\/[^\s\]"'<>]+$/.test(im))return bad('سؤال '+n+': لينك الصورة لازم يبدأ بـ https:// وميبقاش فيه مسافات.');
-      var r={position:n,kind:q.kind,prompt:q.prompt.trim()+(im?'\n[[img:'+im+']]':''),points:pts};
-      if(q.kind==='mcq'){var o=q.options.map(function(x){return x.trim()});if(o.some(function(x){return !x}))return bad('سؤال '+n+': املا الأربع اختيارات.');if(q.correct===null)return bad('سؤال '+n+': حدد الإجابة الصح.');r.options=o;r.answer_key={correct:q.correct}}
-      if(q.kind==='tf'){if(q.correct===null)return bad('سؤال '+n+': حدد الإجابة الصح (صح ولا غلط).');r.kind='mcq';r.options=['صح','غلط'];r.answer_key={correct:q.correct}}
-      if(q.kind==='fill'){var a=splitAcc(q.accepted.split('\n'));if(!a.length)return bad('سؤال '+n+': اكتب إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
-      if(q.kind==='match'){
-        var L=[],R=[],ls=q.pairs.split('\n').map(function(x){return x.trim()}).filter(Boolean);
-        for(var k=0;k<ls.length;k++){var ix=ls[k].indexOf('=');if(ix<1||!ls[k].slice(ix+1).trim())return bad('سؤال '+n+': كل سطر لازم يبقى بالشكل "الكلمة = معناها".');L.push(ls[k].slice(0,ix).trim());R.push(ls[k].slice(ix+1).trim())}
-        if(L.length<2||L.length>10)return bad('سؤال '+n+': اكتب من ٢ لـ ١٠ أزواج.');
-        if(R.some(function(x,k){return R.indexOf(x)!==k}))return bad('سؤال '+n+': المعاني لازم تبقى مختلفة عن بعض.');
-        var p=shuf(R.length);r.options={left:L,right:p.map(function(k2){return R[k2]})};r.answer_key={map:L.map(function(_,k2){return p.indexOf(k2)})};
-      }
-      if(q.kind==='order'){
-        var w=q.sentence.trim().split(/\s+/).filter(Boolean);
-        if(w.length<3||w.length>15)return bad('سؤال '+n+': الجملة لازم تبقى من ٣ لـ ١٥ كلمة.');
-        var p2=shuf(w.length);r.options=p2.map(function(k2){return w[k2]});r.answer_key={words:w};
-      }
-      if(r.options===undefined)r.options=null;if(r.answer_key===undefined)r.answer_key=null;
-      rows.push(r);
-    }
+    for(var i=0;i<NQ.length;i++){try{rows.push(qRow(NQ[i],i+1))}catch(e){return bad(e.message)}}
     $('sv').disabled=true;
     db('exams','POST',{title:title,duration_minutes:Math.max(0,Number($('du').value)||0),show_score:$('ss').checked,lock_on_leave:$('lk').checked,grade_id:gid==='none'?null:gid},'return=representation').then(function(ex){
       rows.forEach(function(r){r.exam_id=ex[0].id});
       return db('questions','POST',rows).then(function(){go('/t/g/'+gid)},function(e){return db('exams?id=eq.'+ex[0].id,'DELETE').then(function(){throw e})});
     }).catch(function(e){$('sv').disabled=false;bad(msg(e))});
   };
+}
+// ---------- محرّر الأسئلة المشترك: «امتحان جديد» و«تعديل الامتحان» ----------
+function qEd(box,list,opt){
+  opt=opt||{};
+  var NAMES={mcq:'اختيار من متعدد',tf:'صح وغلط',match:'توصيل',order:'ترتيب كلمات',fill:'أكمل',essay:'مقالي'};
+  function sync(){list.forEach(function(q,i){
+    var g=function(k){var el=document.querySelector('[data-f="'+k+i+'"]');return el?el.value:''};
+    q.prompt=g('p');q.points=g('pt');q.image=g('im');
+    if(q.kind==='mcq'){q.options=[0,1,2,3].map(function(k){return g('o'+k)})}
+    if(q.kind==='mcq'||q.kind==='tf'){var c=document.querySelector('input[name=cr'+i+']:checked');q.correct=c?Number(c.value):null}
+    if(q.kind==='fill')q.accepted=g('a');
+    if(q.kind==='match')q.pairs=g('m');
+    if(q.kind==='order')q.sentence=g('s');
+  })}
+  function draw(){
+    var h='';list.forEach(function(q,i){
+      h+='<div class="box"><div class="row"><b style="flex:1">سؤال '+(i+1)+' - '+NAMES[q.kind]+'</b>'+(opt.move?'<button class="s" data-up="'+i+'" title="اطلع فوق">↑</button><button class="s" data-dn="'+i+'" title="انزل تحت">↓</button>':'')+'<button class="d" data-rm="'+i+'">حذف</button></div>'
+       +'<label>'+(q.kind==='match'?'نص السؤال (مثلا: وصّل كل مصطلح بمعناه)':q.kind==='order'?'نص السؤال (مثلا: رتّب الكلمات لتكوين جملة صحيحة)':'نص السؤال'+(q.kind==='fill'?' (اكتب ____ مكان الفراغ)':''))+'</label><textarea data-f="p'+i+'" style="min-height:70px">'+esc(q.prompt)+'</textarea>';
+      h+=imgBlock(q,i);if(q._note)h+='<div class="note err">'+esc(q._note)+'</div>';
+      if(q.kind==='mcq'){for(var k=0;k<4;k++)h+='<div class="row"><input type="radio" name="cr'+i+'" value="'+k+'" '+(q.correct===k?'checked':'')+' style="width:auto"><textarea data-f="o'+k+i+'" rows="'+Math.min(8,Math.max(1,String(q.options[k]).split('\n').length))+'" placeholder="اختيار '+(k+1)+'" style="flex:1;font-family:ui-monospace,Consolas,monospace">'+esc(q.options[k])+'</textarea></div>';h+='<div class="muted">حدد الدايرة جنب الإجابة الصح.</div>'}
+      if(q.kind==='tf')h+='<label>الإجابة الصح</label><div class="row"><label class="opt"><input type="radio" name="cr'+i+'" value="0" '+(q.correct===0?'checked':'')+' style="width:auto"> صح</label><label class="opt"><input type="radio" name="cr'+i+'" value="1" '+(q.correct===1?'checked':'')+' style="width:auto"> غلط</label></div>';
+      if(q.kind==='fill')h+='<label>الإجابات المقبولة (واحدة في كل سطر)</label><textarea data-f="a'+i+'" style="min-height:60px">'+esc(q.accepted)+'</textarea>';
+      if(q.kind==='match')h+='<label>الأزواج: كل سطر "الكلمة = معناها" (من ٢ لـ ١٠ أسطر). الطالب هيشوف المعاني متلخبطة.</label><textarea data-f="m'+i+'" style="min-height:110px" placeholder="CPU = وحدة المعالجة المركزية&#10;RAM = الذاكرة العشوائية">'+esc(q.pairs)+'</textarea>';
+      if(q.kind==='order')h+='<label>الجملة الصح (الطالب هيشوف الكلمات متلخبطة ويرتبها)</label><textarea data-f="s'+i+'" style="min-height:60px">'+esc(q.sentence)+'</textarea>';
+      h+='<label>الدرجة'+(q.kind==='match'?' (بتتوزع على الأزواج)':'')+'</label><input type="number" data-f="pt'+i+'" value="'+esc(q.points)+'" min="0" step="0.5" style="max-width:120px"></div>';
+    });
+    box.innerHTML=h;
+  }
+  return {sync:sync,draw:draw};
+}
+// ---------- بناء صف السؤال من المسودة (نفس قواعد الاستيراد والتحقق) ----------
+function qRow(q,n){
+  var im=(q.image||'').trim(),pts=Number(q.points);
+  if(!String(q.prompt==null?'':q.prompt).trim())throw new Error('سؤال '+n+': اكتب نص السؤال.');
+  if(!(pts>=0))throw new Error('سؤال '+n+': الدرجة غلط.');
+  if(im&&!/^https:\/\/[^\s\]"'<>]+$/.test(im))throw new Error('سؤال '+n+': لينك الصورة لازم يبدأ بـ https:// وميبقاش فيه مسافات.');
+  var r={position:n,kind:q.kind,prompt:String(q.prompt).trim()+(im?'\n[[img:'+im+']]':''),points:pts};
+  if(q.kind==='mcq'){var o=q.options.map(function(x){return String(x).trim()});if(o.some(function(x){return !x}))throw new Error('سؤال '+n+': املا الأربع اختيارات.');if(q.correct===null||q.correct===undefined)throw new Error('سؤال '+n+': حدد الإجابة الصح.');r.options=o;r.answer_key={correct:Number(q.correct)}}
+  if(q.kind==='tf'){if(q.correct===null||q.correct===undefined)throw new Error('سؤال '+n+': حدد الإجابة الصح (صح ولا غلط).');r.kind='mcq';r.options=['صح','غلط'];r.answer_key={correct:Number(q.correct)}}
+  if(q.kind==='fill'){var a=splitAcc(String(q.accepted==null?'':q.accepted).split('\n'));if(!a.length)throw new Error('سؤال '+n+': اكتب إجابة مقبولة واحدة على الأقل.');r.answer_key={accepted:a}}
+  if(q.kind==='match'){
+    var L=[],R=[],ls=String(q.pairs==null?'':q.pairs).split('\n').map(function(x){return x.trim()}).filter(Boolean);
+    for(var k=0;k<ls.length;k++){var ix=ls[k].indexOf('=');if(ix<1||!ls[k].slice(ix+1).trim())throw new Error('سؤال '+n+': كل سطر لازم يبقى بالشكل "الكلمة = معناها".');L.push(ls[k].slice(0,ix).trim());R.push(ls[k].slice(ix+1).trim())}
+    if(L.length<2||L.length>10)throw new Error('سؤال '+n+': اكتب من ٢ لـ ١٠ أزواج.');
+    if(R.some(function(x,k){return R.indexOf(x)!==k}))throw new Error('سؤال '+n+': المعاني لازم تبقى مختلفة عن بعض.');
+    var p=shuf(R.length);r.options={left:L,right:p.map(function(k2){return R[k2]})};r.answer_key={map:L.map(function(_,k2){return p.indexOf(k2)})};
+  }
+  if(q.kind==='order'){
+    var w=String(q.sentence==null?'':q.sentence).trim().split(/\s+/).filter(Boolean);
+    if(w.length<3||w.length>15)throw new Error('سؤال '+n+': الجملة لازم تبقى من ٣ لـ ١٥ كلمة.');
+    var p2=shuf(w.length);r.options=p2.map(function(k2){return w[k2]});r.answer_key={words:w};
+  }
+  if(r.options===undefined)r.options=null;if(r.answer_key===undefined)r.answer_key=null;
+  return r;
+}
+// بصمة السؤال: بنعرف بيها لو المعلمة غيّرت فيه حاجة فعلًا (من غير إعادة خلط التوصيل والترتيب)
+function qSig(q){
+  var s=[q.kind,String(q.prompt==null?'':q.prompt).trim(),String(Number(q.points)),String(q.image||'').trim()];
+  if(q.kind==='mcq')s.push(q.options.map(function(x){return String(x).trim()}).join('\u0001'),String(q.correct));
+  else if(q.kind==='tf')s.push(String(q.correct));
+  else if(q.kind==='fill')s.push(splitAcc(String(q.accepted==null?'':q.accepted).split('\n')).join('\u0001'));
+  else if(q.kind==='match')s.push(String(q.pairs==null?'':q.pairs).split('\n').map(function(x){return x.trim()}).filter(Boolean).join('\u0001'));
+  else if(q.kind==='order')s.push(String(q.sentence==null?'':q.sentence).trim().split(/\s+/).filter(Boolean).join(' '));
+  return s.join('\u0002');
+}
+// بصمة التصحيح: الدرجة والإجابة الصح والاختيارات — اللي بيأثر على درجات المحاولات القديمة
+function qGradeSig(q){
+  var s=[q.kind,String(Number(q.points))];
+  if(q.kind==='mcq')s.push(q.options.map(function(x){return String(x).trim()}).join('\u0001'),String(q.correct));
+  else if(q.kind==='tf')s.push(String(q.correct));
+  else if(q.kind==='fill')s.push(splitAcc(String(q.accepted==null?'':q.accepted).split('\n')).join('\u0001'));
+  else if(q.kind==='match')s.push(String(q.pairs==null?'':q.pairs).split('\n').map(function(x){return x.trim()}).filter(Boolean).join('\u0001'));
+  else if(q.kind==='order')s.push(String(q.sentence==null?'':q.sentence).trim().split(/\s+/).filter(Boolean).join(' '));
+  return s.join('\u0002');
+}
+// صف السؤال من قاعدة البيانات -> مسودة للمحرّر
+function qDraft(row){
+  var pq=qparse(row.prompt||''),k=String(row.kind||'essay'),o=(row.options||[]),ak=(row.answer_key||{});
+  var d={kind:k,image:pq.img||'',prompt:pq.text,points:String(row.points==null?1:row.points),options:['','','',''],correct:null,accepted:'',pairs:'',sentence:'',_id:row.id,_note:''};
+  if(k==='mcq'){
+    var os=(o&&o.map)?o.map(function(x){return String(x==null?'':x)}):[];
+    if(os.length===2&&os[0].trim()==='صح'&&os[1].trim()==='غلط'){d.kind='tf';d.correct=(ak.correct==null?null:Number(ak.correct))}
+    else{
+      if(os.length>4)d._note='السؤال ده كان فيه '+os.length+' اختيارات، والمحرّر بيشتغل بـ ٤ اختيارات.';
+      d.options=[0,1,2,3].map(function(i){return os[i]==null?'':os[i]});
+      if(ak.correct==null)d.correct=null;
+      else if(Number(ak.correct)>3){d.correct=null;d._note='الإجابة الصح كانت اختيار مش من الأربعة، حددها من جديد.'}
+      else d.correct=Number(ak.correct);
+    }
+  }
+  if(k==='fill')d.accepted=((ak.accepted||[])).join('\n');
+  if(k==='match'){
+    var L=(o&&o.left)||[],R=(o&&o.right)||[],mp=ak.map||[];
+    d.pairs=L.map(function(l,i){var j=mp[i],rr=R[Number(j)];return String(l)+' = '+(rr==null?'':String(rr))}).join('\n');
+  }
+  if(k==='order')d.sentence=((ak.words&&ak.words.length)?ak.words:(o||[])).join(' ');
+  return d;
+}
+// تحذير قبل أي تعديل بيأثر على محاولات اتسلّمت خلاص
+function editWarn(list,subs,onYes){
+  var old=document.getElementById('edw');if(old)old.remove();
+  var ov=document.createElement('div');ov.className='dov';ov.id='edw';
+  ov.innerHTML='<div class="dbox" style="max-width:520px"><p style="font-size:17px"><b>التعديلات دي بتأثر على امتحان اتسلّم فيه</b></p>'
+   +'<p class="muted" style="font-size:14px">'+(subs>0?('فيه <b>'+subs+'</b> محاولة مسلّمة على الامتحان ده. '):'')+'الدرجات المحفوظة مش هتتغير لوحدها، وعلامات التصحيح القديمة بتفضل زي ما هي. التعديل بيسري على المحاولات الجديدة، ولو عايزة تغيّري درجة محاولة قديمة استخدمي «إعادة تصحيح» من صفحة النتايج.</p>'
+   +'<div class="note" style="max-height:180px;overflow:auto">'+list.map(function(x){return '<div>• '+esc(x)+'</div>'}).join('')+'</div>'
+   +'<div class="row"><button class="p" id="edy">أيوه، احفظ</button><button class="s" id="edn">رجوع</button></div></div>';
+  document.body.appendChild(ov);
+  function close(){if(ov.parentNode)ov.parentNode.removeChild(ov)}
+  ov.querySelector('#edy').onclick=function(){close();onYes()};
+  ov.querySelector('#edn').onclick=close;
+  ov.onclick=function(e){if(e.target===ov)close()};
+}
+
+// ---------- تعديل الامتحان: الإعدادات + الأسئلة ----------
+var editFlash='';
+function teacherEdit(id){
+  if(!session)return loginView();
+  html('<div class="card"><p class="muted">بنحمّل الامتحان...</p></div>');
+  var pEx=db('exams?id=eq.'+id+'&select=id,title,code,published,duration_minutes,show_score,lock_on_leave,grade_id,created_at','GET');
+  var pQs=db('questions?exam_id=eq.'+id+'&order=position.asc','GET');
+  var pGr=db('grades?select=id,name&order=created_at.asc','GET').catch(function(){return []});
+  var pAt=db('attempts?exam_id=eq.'+id+'&select=id,submitted_at','GET').catch(function(){return null});
+  Promise.all([pEx,pQs,pGr,pAt]).then(function(res){
+    var ex=(res[0]||[])[0];
+    if(!ex){html('<div class="card"><div class="note err">الامتحان ده مش موجود أو مش على حسابك.</div><div class="row"><button class="s" onclick="go(\'/t\')">رجوع</button></div></div>');return}
+    var rows=res[1]||[],gs=res[2]||[],ats=res[3],atsUnknown=!ats;ats=ats||[];
+    var subs=ats.filter(function(a){return a.submitted_at}).length,running=ats.length-subs;
+    var D=[];rows.forEach(function(row){var d=qDraft(row);d._sig=qSig(d);d._gsig=qGradeSig(d);d._pos=Number(row.position)||0;D.push(d)});
+    var gid0=ex.grade_id||'none',dirty=false,flash=editFlash;editFlash='';
+    var ss0=!!ex.show_score,lk0=!!ex.lock_on_leave,pb0=!!ex.published,du0=Number(ex.duration_minutes)||0;
+    function total(){var t=0;D.forEach(function(q){var n=Number(q.points);if(n>0)t+=n});return Math.round(t*100)/100}
+    var opts='<option value="none"'+(gid0==='none'?' selected':'')+'>من غير سنة دراسية</option>';
+    gs.forEach(function(g){opts+='<option value="'+esc(g.id)+'"'+(gid0===g.id?' selected':'')+'>'+esc(g.name)+'</option>'});
+    var addBtns='<button class="s" data-add="mcq">+ اختيار من متعدد</button><button class="s" data-add="tf">+ صح وغلط</button><button class="s" data-add="match">+ توصيل (كلمة بمعناها)</button><button class="s" data-add="order">+ ترتيب كلمات الجملة</button><button class="s" data-add="fill">+ أكمل</button><button class="s" data-add="essay">+ مقالي</button>';
+    html('<div class="card"><div class="row"><h1 style="flex:1">تعديل الامتحان</h1><button class="s" id="bk">رجوع</button></div>'
+      +'<p class="muted">لينك الطلبة: <code>'+esc(location.href.split('#')[0]+'#/e/'+ex.code)+'</code></p>'
+      +(flash?'<div class="note ok">'+esc(flash)+'</div>':'')
+      +'<div class="box"><b>إعدادات الامتحان</b>'
+      +'<label>عنوان الامتحان</label><input type="text" id="ti" maxlength="200" value="'+esc(ex.title)+'">'
+      +'<label>المدة بالدقايق (٠ = من غير وقت)</label><input type="number" id="du" min="0" max="600" value="'+du0+'">'
+      +'<label>السنة الدراسية</label><select id="gr">'+opts+'</select>'
+      +'<label class="opt" style="margin-top:12px"><input type="checkbox" id="ss"'+(ss0?' checked':'')+'> الطالب يشوف درجة الأسئلة الاختيارية بعد التسليم</label>'
+      +'<label class="opt" style="margin-top:8px"><input type="checkbox" id="lk"'+(lk0?' checked':'')+'> قفل الامتحان: لو الطالب خرج من الصفحة (تبويب أو تطبيق تاني) يتسلم تلقائيًا</label>'
+      +'<label class="opt" style="margin-top:8px"><input type="checkbox" id="pb"'+(pb0?' checked':'')+'> الامتحان منشور (الطلبة يقدروا يفتحوا اللينك)</label>'
+      +'<div class="chips"><div class="stat"><b id="stq">'+D.length+'</b><span>سؤال</span></div><div class="stat"><b id="stt">'+total()+'</b><span>الدرجة الكلية</span></div><div class="stat"><b id="sts">'+subs+'</b><span>سلّموا</span></div></div>'
+      +'</div>'
+      +'<h2>الأسئلة</h2><div id="qs"></div>'
+      +'<div class="row">'+addBtns+'</div>'
+      +'<div id="er"></div>'
+      +'<div class="editbar"><button class="p" id="sv">حفظ التعديلات</button><button class="s" id="bk2">رجوع</button><span class="muted" id="msg"></span></div></div>');
+    var ed=qEd($('qs'),D,{move:true});ed.draw();
+    function refresh(){var e1=$('stq');if(e1)e1.textContent=D.length;var e2=$('stt');if(e2)e2.textContent=total()}
+    function back(){if(!dirty)return go('/t/g/'+gid0);dlg('فيه تعديلات لسه ما اتحفظتش. تسيبها وترجع؟',{ok:'ارجع من غير حفظ',no:'خليك هنا',danger:1}).then(function(y){if(y)go('/t/g/'+gid0)})}
+    $('bk').onclick=back;$('bk2').onclick=back;
+    app.oninput=function(){dirty=true;refresh()};
+    app.onchange=function(ev){
+      var f=ev.target;dirty=true;
+      if(!(f.hasAttribute&&f.hasAttribute('data-imgf'))||!f.files[0])return;
+      var i=Number(f.getAttribute('data-imgf')),file=f.files[0];ed.sync();
+      var st=document.querySelector('[data-ist="'+i+'"]');if(st)st.textContent='بنجهّز الصورة ونرفعها...';
+      shrink(file).then(uploadImg).then(function(url){D[i].image=url;ed.draw();refresh()},function(e){if(st){st.className='note err';st.textContent=(e&&e.message)||'ما قدرناش نرفع الصورة.'}});
+    };
+    app.onclick=function(ev){
+      var b=ev.target;if(!b||!b.getAttribute)return;
+      var k=b.getAttribute('data-add');
+      if(k){ed.sync();D.push({kind:k,image:'',prompt:'',points:'1',options:['','','',''],correct:null,accepted:'',pairs:'',sentence:''});ed.draw();refresh();dirty=true;return}
+      var rm=b.getAttribute('data-rm');
+      if(rm!=null){ed.sync();D.splice(Number(rm),1);ed.draw();refresh();dirty=true;return}
+      var up=b.getAttribute('data-up');
+      if(up!=null){var i=Number(up);if(i>0){ed.sync();var t1=D[i-1];D[i-1]=D[i];D[i]=t1;ed.draw();refresh();dirty=true}return}
+      var dn=b.getAttribute('data-dn');
+      if(dn!=null){var j=Number(dn);if(j<D.length-1){ed.sync();var t2=D[j+1];D[j+1]=D[j];D[j]=t2;ed.draw();refresh();dirty=true}return}
+    };
+    $('sv').onclick=function(){
+      ed.sync();
+      var er=$('er'),mo=$('msg');er.innerHTML='';if(mo)mo.textContent='';
+      function bad(t){er.innerHTML='<div class="note err">'+esc(t)+'</div>';try{er.scrollIntoView({behavior:'smooth',block:'center'})}catch(x){}}
+      var title=$('ti').value.trim();if(!title)return bad('اكتب عنوان الامتحان.');
+      if(!D.length)return bad('لازم سؤال واحد على الأقل في الامتحان.');
+      var out=[];
+      for(var i=0;i<D.length;i++){try{out.push(qRow(D[i],i+1))}catch(e){return bad(e.message)}}
+      var dur=Math.max(0,Number($('du').value)||0);
+      var patch={};
+      if(title!==String(ex.title==null?'':ex.title))patch.title=title;
+      if(dur!==du0)patch.duration_minutes=dur;
+      if(!!$('ss').checked!==ss0)patch.show_score=!!$('ss').checked;
+      if(!!$('lk').checked!==lk0)patch.lock_on_leave=!!$('lk').checked;
+      if(!!$('pb').checked!==pb0)patch.published=!!$('pb').checked;
+      var gsel=$('gr').value,gidNew=(gsel&&gsel!=='none')?gsel:null;
+      if(gidNew!==(ex.grade_id||null))patch.grade_id=gidNew;
+      var dels=[],chg=[],adds=[],kept={},gchg=[];
+      D.forEach(function(q,i){if(!q._id)adds.push(i);else{kept[q._id]=1;if(q._sig!==qSig(q))chg.push(i);if(q._gsig!==qGradeSig(q))gchg.push(i)}});
+      rows.forEach(function(row){if(!kept[row.id])dels.push(row)});
+      function short(t){t=String(t==null?'':t).replace(/\s+/g,' ').trim();return t.length>55?t.slice(0,55)+'…':t}
+      var risks=[];
+      if(subs>0){
+        dels.forEach(function(r){risks.push('حذف سؤال اتجاوب عليه: «'+short(qparse(r.prompt||'').text)+'»')});
+        gchg.forEach(function(i){risks.push('تغيير درجة أو إجابة صح في سؤال اتجاوب عليه: «'+short(D[i].prompt)+'»')});
+      }
+      if(running>0&&dur!==du0)risks.push('تغيير وقت الامتحان وفيه '+running+' طالب لسه بيحل دلوقتي');
+      if(atsUnknown&&(dels.length||gchg.length))risks.push('مش قادرين نتأكد من المحاولات المسلّمة على الامتحان ده');
+      if(risks.length)return editWarn(risks,subs,doSave);
+      doSave();
+      function doSave(){
+        var sv=$('sv');sv.disabled=true;if(mo)mo.textContent='بنحفظ...';
+        var chain=Promise.resolve();
+        if(Object.keys(patch).length)chain=chain.then(function(){return db('exams?id=eq.'+id,'PATCH',patch,'return=representation')});
+        dels.forEach(function(r){chain=chain.then(function(){return db('questions?id=eq.'+r.id,'DELETE')})});
+        D.forEach(function(q,i){
+          var row=out[i];
+          if(!q._id){var bd={};Object.keys(row).forEach(function(k2){bd[k2]=row[k2]});bd.exam_id=id;
+            chain=chain.then(function(){return db('questions','POST',bd,'return=minimal')})}
+          else if(q._sig!==qSig(q)){chain=chain.then(function(){return db('questions?id=eq.'+q._id,'PATCH',row,'return=minimal')})}
+          else if(Number(row.position)!==Number(q._pos)){chain=chain.then(function(){return db('questions?id=eq.'+q._id,'PATCH',{position:row.position},'return=minimal')})}
+        });
+        chain.then(function(){editFlash='اتحفظت التعديلات ✓';teacherEdit(id)},function(e){
+          sv.disabled=false;if(mo)mo.textContent='';
+          var t=msg(e),raw=String((e&&e.message)||'')+' '+String((e&&e.status)||'');
+          if(/row-level security|permission denied|42501/i.test(raw))t='مفيش صلاحية تعديل في قاعدة البيانات. شغّل ملف exam-edit.sql مرة واحدة من Supabase وبعدها جرّب تاني.';
+          bad(t);
+        });
+      }
+    };
+  },function(e){
+    if(/جلسة|دخول|JWT/.test(e.message)||e.status===401){saveSess(null);return loginView()}
+    html('<div class="card"><div class="note err">'+esc(msg(e))+'</div><div class="row"><button class="s" onclick="go(\'/t\')">رجوع</button></div></div>');
+  });
 }
 // ---------- تطبيع الإجابات: مستخدم في عرض النتيجة وفي زرار إعادة التصحيح ----------
 // الهدف: الطالب يكتب الإجابة صح بصيغة تانية (همزات، تاء مربوطة، «ال»، تشكيل، مسافات، ترقيم) وتتحسب صح.
