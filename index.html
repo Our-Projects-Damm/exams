@@ -214,7 +214,7 @@ function dlg(msg,o){o=o||{};return new Promise(function(res){
   var n=ov.querySelector('#dno');if(n)n.onclick=function(){close(inp?null:false)};
   ov.onclick=function(e){if(e.target===ov&&!o.alert)close(inp?null:false)};
 })}
-var MSG={bad_phone:'رقم هاتف ولي الأمر مش صح. اكتب رقم موبايل مصري صحيح.',exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
+var MSG={dup_attempt:'انت عملت محاولة على الامتحان ده قبل كده بنفس الاسم ورقم ولي الأمر. مش هينفع تدخل تاني. لو ده حصل بالغلط كلم مدرّسك.',bad_phone:'رقم هاتف ولي الأمر مش صح. اكتب رقم موبايل مصري صحيح.',exam_not_found:'الامتحان ده مش موجود أو مش متاح دلوقتي. اتأكد من اللينك.',bad_name:'اكتب اسمك (حرفين على الأقل).',name_taken:'الاسم ده أدّى الامتحان قبل كده. لو محتاج تعيد، اطلب من المدرّس يفتحلك محاولة جديدة.',attempt_not_found:'المحاولة دي مش موجودة.',already_submitted:'الإجابات اتسلمت قبل كده.','Invalid login credentials':'الإيميل أو الباسورد غلط.'};
 function msg(e){var m=(e&&e.message)||String(e);return MSG[m]||('حصل خطأ: '+m)}
 
 // ---------- طبقة الاتصال (من غير أي مكتبة خارجية) ----------
@@ -235,6 +235,7 @@ function call(path,opt){
   },function(){throw new Error('مفيش اتصال بقاعدة البيانات. يرجى التأكد من النت والمحاولة مرة تانية.')});
 }
 function rpc(name,args){return call('/rest/v1/rpc/'+name,{method:'POST',body:args})}
+function authedRpc(name,args){return authed().then(function(t){return call('/rest/v1/rpc/'+name,{method:'POST',body:args,token:t})})}
 function submitAttempt(token,answers,left,ex,fo){
   var bodies=[{p_token:token,p_answers:answers||{},p_left:!!left,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0,p_focus:(fo&&fo.n)||0,p_focus_ms:(fo&&fo.ms)||0},
               {p_token:token,p_answers:answers||{},p_left:!!left,p_exits:(ex&&ex.c)||0,p_exit_ms:(ex&&ex.ms)||0},
@@ -317,6 +318,7 @@ function finishClosed(token,res,title,dup){
 }
 function lockedResume(a){
   var ans=null;try{ans=JSON.parse(localStorage.getItem(ansKeyOf(a.token))||'null')}catch(e){}
+  try{rpc('mark_locked',{p_token:a.token}).then(null,function(){})}catch(e){}
   var msg='تم إنهاء المحاولة لأنك خرجت من صفحة الامتحان.';
   var attempt=function(n){
     tryClose(a.token,ans,exStats(a.token),foStats(a.token),function(ok,res,dup){
@@ -333,7 +335,10 @@ var rvTok=null; // توكن المحاولة الحالية، بيستخدمه �
 function studentStart(code){
   var tok=localStorage.getItem('att_'+code);
   if(tok)return rpc('get_attempt',{p_token:tok}).then(function(a){
-    if(a.submitted){rvTok=tok;return studentDone(a)}
+    if(a.submitted){rvTok=tok;return rpc('attempt_state',{p_token:tok}).then(function(st){
+      if(st&&st.locked)a=Object.assign({},a,{locked:true,left_page:true});
+      return studentDone(a);
+    },function(){return studentDone(a)})}
     if(localStorage.getItem(lockKey(tok)))return lockedResume(a);
     studentExam(code,a);
   },function(){localStorage.removeItem('att_'+code);studentStart(code)});
@@ -344,8 +349,12 @@ function studentStart(code){
       var ph=normPhone($('pp').value);
       if(!ph){$('er').innerHTML='<div class="note err">'+esc(MSG.bad_phone)+'</div>';return}
       $('go').disabled=true;
-      var setPh=function(tok,n){return rpc('set_parent_phone',{p_token:tok,p_phone:ph}).catch(function(){return n>0?setPh(tok,n-1):null})};
-      rpc('start_attempt',{p_code:code,p_name:$('nm').value}).then(function(a){localStorage.setItem('att_'+code,a.token);return setPh(a.token,2).then(function(){studentExam(code,a)})},function(e){$('go').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'});
+      var nm=$('nm').value,setPh=function(tok,n){return rpc('set_parent_phone',{p_token:tok,p_phone:ph}).catch(function(){return n>0?setPh(tok,n-1):null})};
+      var startIt=function(){rpc('start_attempt',{p_code:code,p_name:nm}).then(function(a){localStorage.setItem('att_'+code,a.token);return setPh(a.token,2).then(function(){studentExam(code,a)})},function(e){$('go').disabled=false;$('er').innerHTML='<div class="note err">'+esc(msg(e))+'</div>'})};
+      rpc('check_attempt_dup',{p_code:code,p_name:nm,p_phone:ph}).then(function(r){
+        if(r&&r.taken){$('go').disabled=false;$('er').innerHTML='<div class="note err">'+esc(MSG.dup_attempt)+'</div>';return}
+        startIt();
+      },function(){startIt()});
     };
   },function(e){html('<div class="card"><div class="note err">'+esc(msg(e))+'</div></div>')});
 }
@@ -481,6 +490,7 @@ function studentExam(code,a){
     if(closed)return;closed=true;clearTimeout(ht);
     hideVeil();clearTimeout(ht2);var ans=collect(),ex=tally(),fo=tallyFocus();
     try{localStorage.setItem(lkKey,'1');localStorage.setItem(ansKey,JSON.stringify(ans))}catch(e){}
+    try{rpc('mark_locked',{p_token:a.token}).then(null,function(){})}catch(e){}
     clearInterval(window._tm);detach();
     var msg='تم إنهاء المحاولة لأنك خرجت من صفحة الامتحان.';
     var attempt=function(n){
@@ -522,6 +532,7 @@ function studentExam(code,a){
   }
 }
 function studentDone(r){
+  if(r&&r.locked===true)r.left_page=true;
   var has=r.auto_score!=null&&Number(r.auto_total)>0,pct=has?Math.round(Number(r.auto_score)/Number(r.auto_total)*100):0;
   var m=!has?'تم التسليم بنجاح':pct>=85?'ممتاز يا بطل! أداء خرافي':pct>=60?'جيد جدًا، كمّل كده':'حاول تاني في الامتحان الجاي، وأنت قدها';
   var h='<div class="card done">';
@@ -534,9 +545,8 @@ function studentDone(r){
     if(has)h+='<div class="note ok">درجة الأسئلة الاختيارية: '+esc(r.auto_score)+' من '+esc(r.auto_total)+'</div>';
     if(r.has_essay)h+='<p class="muted">الأسئلة المقالية هتتصحح من المدرّس.</p>';
     h+='<p class="muted">مش هينفع ترجع تكمل أو تحل تاني. لو ده حصل بالغلط كلم مدرّسك.</p>';
-    if(has)h+=rvBlock();
+    h+='<div class="note">الإجابات الصح مش بتظهر هنا، لأن المحاولة اتقفلت بالخروج من صفحة الامتحان.</div>';
     html(h+'</div>');
-    if(has)rvBind();
     return;
   }
   h+='<div class="msgbig">'+m+'</div><h1>تم تسليم الإجابات</h1>';
@@ -585,6 +595,7 @@ function rvCorr(q){
   return esc(q.correct);
 }
 function rvHtml(r){
+  if(r&&r.locked)return '<div class="card" id="rvcard">'+'<div class="note">الإجابات الصح مش بتظهر هنا، لأن المحاولة اتقفلت بالخروج من صفحة الامتحان.</div>'+'</div>';
   var w=(r&&r.wrong)||[],h='<div class="card" id="rvcard"><div class="row"><h2 style="flex:1">الأسئلة اللي غلطت فيها</h2><span class="qt">'+w.length+' سؤال</span></div>';
   if(!w.length){
     h+='<div class="note ok">مفيش ولا سؤال غلط. كل إجاباتك صح.</div>';
@@ -1140,7 +1151,7 @@ function teacherResults(id){
       // بنجيب حكم السيرفر على كل سؤال (نفس الحكم اللي الدرجة المحفوظة اتحسبت بيه)،
       // ولو الدالة مش متاحة بنرجع لمقارنة الصفحة.
       var srvWrong=null;
-      var pSrv=rpc('review_attempt',{p_token:a.token}).then(function(r){
+      var pSrv=authedRpc('review_attempt',{p_token:a.token}).then(function(r){
         var w={};((r&&r.wrong)||[]).forEach(function(x){if(x&&x.id)w[x.id]=1});srvWrong=w;return true;
       },function(){return false});
       var pRow=db('attempts?id=eq.'+a.id+'&select=id,auto_score,final_score,regrade_marks','GET').then(function(rows){return {ok:true,row:rows&&rows[0]}},function(e){return {ok:false,e:e}});
