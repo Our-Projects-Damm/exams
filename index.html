@@ -1042,7 +1042,13 @@ function teacherResults(id){
     function stat(q,v){return rgStatus(q,v)}
     function view(a){
       var d='<h2>'+esc(a.student_name)+'</h2>'+(a.parent_phone?'<div class="muted">رقم هاتف ولي الأمر: <span dir="ltr">'+esc(a.parent_phone)+'</span></div>':'')+(Number(a.leave_count)>0?'<div class="muted">خرج من الصفحة '+a.leave_count+' مرة، إجمالي '+Math.round(Number(a.leave_ms)/1000)+' ثانية</div>':'')+(Number(a.focus_count)>0?'<div class="muted">فقد التركيز '+a.focus_count+' مرة، إجمالي '+Math.round(Number(a.focus_ms)/1000)+' ثانية</div>':'');
-      var ST=qs.map(function(q){return a.submitted_at?stat(q,(a.answers||{})[q.id]):'essay'}),cnt={ok:0,bad:0,part:0};ST.forEach(function(x){if(cnt[x]!=null)cnt[x]++});
+      var ST=qs.map(function(q){return a.submitted_at?stat(q,(a.answers||{})[q.id]):'essay'}),cnt={ok:0,bad:0,part:0};
+      // علامات «إعادة تصحيح» هي اللي بتحكم على السؤال هنا كمان، مش الحكم الآلي
+      var rmk=null;
+      if(a.regrade_marks&&typeof a.regrade_marks==='object'&&!Array.isArray(a.regrade_marks))rmk=a.regrade_marks;
+      else if(a.regrade_marks===undefined){var lm=rgLocalGet()[a.id];if(lm&&typeof lm==='object')rmk=lm}
+      if(rmk)ST=ST.map(function(x,i){var m=rmk[qs[i].id];return (m==='ok'||m==='bad'||m==='part')?m:x});
+      ST.forEach(function(x){if(cnt[x]!=null)cnt[x]++});
       if(a.submitted_at)d+='<div class="sm"><span class="mk ok">✓ صح: '+cnt.ok+'</span><span class="mk bad">✗ غلط: '+cnt.bad+'</span>'+(cnt.part?'<span class="mk part">جزئي: '+cnt.part+'</span>':'')+'</div>';
       qs.forEach(function(q,i){
         var v=(a.answers||{})[q.id],shown,key='',sx=ST[i];
