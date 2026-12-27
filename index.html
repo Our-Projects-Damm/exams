@@ -1089,7 +1089,7 @@ function teacherResults(id){
       if(!a||!a.submitted_at)return;
       var ans=a.answers||{},st={},base={},old=Number(a.auto_score)||0;
       var fin=a.final_score==null?null:Number(a.final_score);
-      var colMissing=false,loadErr='',saving=false;
+      var colMissing=false,loadErr='',saving=false,savedMarks=null;
       qs.forEach(function(q){st[q.id]=rgStatus(q,ans[q.id]);base[q.id]=st[q.id]});
       var ov=document.createElement('div');ov.className='rgov';ov.id='rgov';document.body.appendChild(ov);
       ov.innerHTML='<div class="rgbox"><p class="muted">بنحمّل التصحيح المحفوظ...</p></div>';
@@ -1130,12 +1130,15 @@ function teacherResults(id){
       function save(){
         if(saving)return;
         var m=marksNow(),d=rgDelta(qs,st,base,ans),nu=Math.round((old+d)*100)/100;
-        var patch={auto_score:nu,regrade_marks:m};
+        // بنضم العلامات المحفوظة قبل كده مع الجديدة، عشان الحفظ من غير أي تغيير ما يمسحش تصحيحات قديمة
+        var merged=Object.assign({},savedMarks||{},m);
+        var patch={auto_score:nu,regrade_marks:merged};
         if(fin!=null)patch.final_score=Math.round((fin+d)*100)/100;
         saving=true;var b=$('rgsv');if(b)b.disabled=true;var mo=$('rgmsg');if(mo)mo.textContent='بنحفظ...';
         db('attempts?id=eq.'+a.id,'PATCH',patch,'return=representation').then(function(rows){
           if(!rows||!rows.length){saving=false;if(b)b.disabled=false;var m2=$('rgmsg');if(m2)m2.innerHTML='<span class="bad">الحفظ ما اتمش: مفيش صلاحية تعديل على المحاولة دي. سجّل خروج وادخل تاني وجرب.</span>';return}
-          var all=rgLocalGet();all[a.id]=m;rgLocalSet(all);
+          savedMarks=merged;
+          var all=rgLocalGet();all[a.id]=merged;rgLocalSet(all);
           Object.keys(m).forEach(function(k){base[k]=m[k]});
           old=nu;if(fin!=null)fin=patch.final_score;
           close();teacherResults(id);
@@ -1164,6 +1167,7 @@ function teacherResults(id){
           fin=mr.row.final_score==null?null:Number(mr.row.final_score);
           saved=rgObj(mr.row.regrade_marks);
           if(!saved&&mr.row.regrade_marks==null){saved=rgObj(rgLocalGet()[a.id]);bake=false}
+          savedMarks=saved;
         }
         qs.forEach(function(q){
           if(q.kind==='essay'){st[q.id]='essay';base[q.id]='essay';return}
