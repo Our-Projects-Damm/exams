@@ -28,7 +28,7 @@ body{margin:0;background-color:var(--bg0);background-image:radial-gradient(circl
 @keyframes floaty{50%{transform:translateY(-7px)}}
 @keyframes flow{to{stroke-dashoffset:-60}}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.card{background:var(--card);border:1px solid rgba(34,211,238,.22);max-width:780px;margin:16px auto;padding:20px;border-radius:20px;box-shadow:0 0 0 1px rgba(139,92,246,.1),0 14px 40px rgba(0,0,0,.45),0 0 40px rgba(34,211,238,.06);overflow-wrap:anywhere;animation:fadeUp .5s ease both}
+.card{background:var(--card);border:1px solid rgba(34,211,238,.22);max-width:780px;margin:16px auto;padding:20px;border-radius:20px;box-shadow:0 0 0 1px rgba(139,92,246,.1),0 14px 40px rgba(0,0,0,.45),0 0 40px rgba(34,211,238,.06);overflow-wrap:break-word;animation:fadeUp .5s ease both}
 .tw{overflow-x:auto}
 h1{font-size:25px;margin:0 0 8px;background:linear-gradient(90deg,#fff 30%,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
 h2{font-size:19px;margin:20px 0 8px}
@@ -58,7 +58,7 @@ button:disabled{opacity:.45;cursor:default;animation:none}
 .qt{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--teal);background:var(--teal-l);border-radius:20px;padding:2px 10px}
 .qt svg{width:16px;height:16px}
 .qp{font-size:18px;font-weight:700;margin:6px 0 10px}
-.qp,.opt{white-space:pre-wrap}
+.qp,.opt{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;line-break:auto}
 .cc{direction:ltr;text-align:left;margin:10px 0;border-radius:14px;overflow:hidden;background:#1c1c1e;border:1px solid #2b2b2e;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:400}
 .q.ok{border-right:4px solid #34d399!important}.q.bad{border-right:4px solid #fb7185!important}.q.part{border-right:4px solid #fbbf24!important}
 .mk{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;margin-inline-start:6px}.mk.ok{background:rgba(52,211,153,.18);color:#34d399}.mk.bad{background:rgba(251,113,133,.18);color:#fb7185}.mk.part{background:rgba(251,191,36,.18);color:#fbbf24}
@@ -71,7 +71,7 @@ button:disabled{opacity:.45;cursor:default;animation:none}
 .cc .ch{display:flex;align-items:center;gap:7px;padding:9px 14px;background:#2a2a2d}
 .cc .ch i{width:11px;height:11px;border-radius:50%;display:inline-block}.cc .ch i:nth-child(1){background:#ff5f56}.cc .ch i:nth-child(2){background:#ffbd2e}.cc .ch i:nth-child(3){background:#27c93f}
 .cc .ch b{margin-inline-start:8px;color:#9a9aa0;font:600 12px ui-monospace,Consolas,monospace}
-.cc pre{margin:0;padding:14px 16px;overflow-x:auto;font:700 16px/1.7 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;color:#f2f2f2;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.cc pre{margin:0;padding:14px 16px;overflow-x:auto;font:700 16px/1.7 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;color:#f2f2f2;white-space:pre-wrap;overflow-wrap:normal;unicode-bidi:plaintext}
 .cc .xk{color:#ff8a65}.cc .xs{color:#7ee787}.cc .xn{color:#7ee787}.cc .xf{color:#a0a0a6}.cc .xc{color:#7d7d84;font-style:italic;font-weight:400}.cc .xo{color:#ffb74d}.cc .xa{color:#ff8a65}.cc .xd{color:#7ee787}
 .opt .cc{flex:1;margin:0}.opt .cc pre{padding:10px 14px;font-size:14px}.opt .cc{min-width:0}
 .qimg{display:block;max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line);margin:8px auto;background:#fff}
@@ -367,10 +367,15 @@ function hl(c){var re=/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?
 function qlang(c){return /(^|\n)\s*(def |import |from |print\(|for |while |if |elif |else:|len\(|append\(|isdigit\(|input\()/.test(c)&&!/[;{}]/.test(c)?'Python':'code.js'} function isCode(t){return /[;{}=()]/.test(t)}
 function codeCard(c,head){return '<div class="cc">'+(head?'<div class="ch"><i></i><i></i><i></i><b>'+esc(head)+'</b></div>':'')+'<pre>'+hl(c)+'</pre></div>'}
 function qtxt(t){var i=t.indexOf('\n');if(i<0)return bidi(t);var r=t.slice(i+1);return bidi(t.slice(0,i))+(isCode(r)?codeCard(r,qlang(r)):codeCard(r,'output'))}
-var BIDI_CH="A-Za-z0-9_()\\[\\]{},.;:!?<>=+\\-*\\/%&|^~'\"";
-var BIDI_RE=new RegExp('(?=['+BIDI_CH+' \\t]*[A-Za-z])['+BIDI_CH+'](?:[ '+BIDI_CH+'\\t]*['+BIDI_CH+'])?','g');
-function bidi(s){return String(s==null?'':s).split(new RegExp('('+BIDI_RE.source+')')).map(function(x,i){return i%2?'<bdi dir="ltr">'+esc(x)+'</bdi>':esc(x)}).join('')}
-function otxt(o){var t=String(o==null?'':o);if(!/[\n;{}()=]/.test(t))return bidi(t);if(/^[=+\-*\/%<>!&|^~?:.,]+$/.test(t.replace(/\s+/g,'')))return bidi(t);return codeCard(t,'')}
+// النص العربي والمصطلح الإنجليزي بيتسابوا للمتصفح يرتبهم بنفسه (خوارزمية Bidi الأصلية)
+// بدل ما كل كلمة إنجليزية تتقسم لكذا <bdi> منفصل، وده اللي كان بيعكس الترتيب ويقطع الكلمة
+function bidi(s){return esc(String(s==null?'':s))}
+function otxt(o){var t=String(o==null?'':o);
+  var ar=(t.match(/[\u0600-\u06FF]/g)||[]).length,la=(t.match(/[A-Za-z]/g)||[]).length;
+  if(ar>0&&ar*3>=la)return bidi(t);
+  if(!/[\n;{}()=]/.test(t)&&!/^def\s/.test(t))return bidi(t);
+  if(/^[=+\-*\/%<>!&|^~?:.,]+$/.test(t.replace(/\s+/g,'')))return bidi(t);
+  return codeCard(t,'')}
 function studentExam(code,a){
   var qs=shufPerm(a.questions.length,'q'+a.token).map(function(i){return a.questions[i]}),draftKey='dr_'+a.token,dr={};try{dr=JSON.parse(localStorage.getItem(draftKey)||'{}')}catch(e){}
   var off=new Date(a.server_now).getTime()-Date.now();
